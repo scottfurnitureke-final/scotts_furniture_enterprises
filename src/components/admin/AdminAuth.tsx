@@ -1,6 +1,41 @@
 import { useEffect, useState } from 'react';
-import { Lock, Loader2 } from 'lucide-react';
+import { Lock, Loader2, AlertTriangle } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { SUPABASE_URL, SUPABASE_KEY } from '@/lib/config';
+
+function ConfigError() {
+  const badUrl = !SUPABASE_URL || !/^https:\/\/[a-z0-9-]+\.supabase\.co/i.test(SUPABASE_URL);
+  const badKey = !SUPABASE_KEY || SUPABASE_KEY.length < 30;
+  return (
+    <div className="container-app flex min-h-[70vh] items-center justify-center py-10">
+      <div className="w-full max-w-md rounded-xl border border-error/30 bg-white p-8 shadow-card">
+        <div className="flex items-center gap-2 text-error">
+          <AlertTriangle size={20} />
+          <h1 className="text-lg font-bold">Admin is not configured</h1>
+        </div>
+        <p className="mt-3 text-sm text-wood-900/70">
+          The admin panel cannot reach the store database because the Supabase
+          connection details in your <code className="rounded bg-cream-dark px-1.5 py-0.5 text-xs">.env</code> file
+          are missing or invalid. Fix the values below and restart the app.
+        </p>
+        <ul className="mt-4 space-y-2 text-sm">
+          {badUrl && (
+            <li className="rounded-lg bg-error/10 p-3 text-error">
+              <span className="font-mono text-xs">VITE_PUBLIC_SUPABASE_URL</span> is missing or not a
+              valid Supabase project URL (expected https://&lt;project&gt;.supabase.co).
+            </li>
+          )}
+          {badKey && (
+            <li className="rounded-lg bg-error/10 p-3 text-error">
+              <span className="font-mono text-xs">VITE_PUBLIC_SUPABASE_PUBLISHABLE_KEY</span> is
+              missing or too short to be a valid key.
+            </li>
+          )}
+        </ul>
+      </div>
+    </div>
+  );
+}
 
 interface SessionUser {
   email?: string;
@@ -13,6 +48,7 @@ export default function Admin({ children }: { children: (user: SessionUser, sign
   const [password, setPassword] = useState('');
   const [authError, setAuthError] = useState<string | null>(null);
   const [signingIn, setSigningIn] = useState(false);
+  const configured = !!SUPABASE_URL && !!SUPABASE_KEY;
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -29,12 +65,26 @@ export default function Admin({ children }: { children: (user: SessionUser, sign
     e.preventDefault();
     setAuthError(null);
     setSigningIn(true);
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) setAuthError(error.message);
+    try {
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) {
+        setAuthError(
+          error.message === 'Invalid login credentials'
+            ? 'Wrong email or password. Please try again.'
+            : error.message,
+        );
+      }
+    } catch {
+      setAuthError('Could not reach the login service. Check your connection and the Supabase URL in .env.');
+    }
     setSigningIn(false);
   };
 
   const signOut = () => supabase.auth.signOut();
+
+  if (!configured) {
+    return <ConfigError />;
+  }
 
   if (checking) {
     return (

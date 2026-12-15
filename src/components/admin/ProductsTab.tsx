@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Plus, Pencil, Trash2, Upload, Loader2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { formatKES, slugify, stripToFilename } from '@/lib/format';
-import { R2_PUBLIC_URL } from '@/lib/config';
+import { SUPABASE_URL, R2_PUBLIC_URL } from '@/lib/config';
 import type { Category, Product, Subcategory } from '@/lib/types';
 
 const EMPTY = {
@@ -30,6 +30,7 @@ export default function ProductsTab({ products, categories, subcategories }: Pro
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
 
   const openNew = () => {
     setEditing(null);
@@ -89,30 +90,45 @@ export default function ProductsTab({ products, categories, subcategories }: Pro
     window.location.reload();
   };
 
-  const uploadPhoto = async (file: File) => {
+  const uploadPhoto = (file: File) => {
     setSaveError(null);
     setUploading(true);
-    try {
-      const ext = file.name.split('.').pop() || 'jpg';
-      const filename = `${Date.now()}-${slugify(file.name.replace(/\.[^.]+$/, ''))}.${ext}`;
-      const base = R2_PUBLIC_URL.replace(/\/+$/, '');
-      if (!base) {
-        throw new Error('R2 public URL is not configured — set VITE_R2_PUBLIC_URL to upload photos.');
-      }
-      const res = await fetch(`${base}/upload`, {
-        method: 'POST',
-        headers: { 'Content-Type': file.type || 'application/octet-stream' },
-        body: file,
-      });
-      if (!res.ok) {
-        throw new Error(`Upload failed (${res.status}). Check the R2 bucket accepts uploads.`);
-      }
-      setForm((f) => ({ ...f, image_url: filename }));
-    } catch (err) {
-      setSaveError(err instanceof Error ? err.message : 'Upload failed.');
-    } finally {
+    setUploadProgress(0);
+
+    const fd = new FormData();
+    fd.append('file', file);
+    fd.append('path', `${Date.now()}-${slugify(file.name.replace(/\.[^.]+$/, ''))}`);
+
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `${(SUPABASE_URL ?? '').replace(/\/+$/, '')}/functions/v1/r2-upload`);
+    // Attach the caller's access token so the function's JWT check passes.
+    supabase.auth.getSession().then(({ data }) => {
+      const token = data.session?.access_token;
+      if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+      xhr.send(fd);
+    });
+
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) setUploadProgress(Math.round((e.loaded / e.total) * 100));
+    };
+    xhr.onload = () => {
       setUploading(false);
-    }
+      setUploadProgress(100);
+      try {
+        const body = JSON.parse(xhr.responseText || '{}') as { filename?: string; url?: string; error?: string };
+        if (xhr.status >= 200 && xhr.status < 300 && body.filename) {
+          setForm((f) => ({ ...f, image_url: body.filename! }));
+        } else {
+          setSaveError(body.error || `Upload failed (${xhr.status}).`);
+        }
+      } catch {
+        setSaveError(`Upload failed (${xhr.status}).`);
+      }
+    };
+    xhr.onerror = () => {
+      setUploading(false);
+      setSaveError('Upload failed — network error. Check your connection and try again.');
+    };
   };
 
   return (
@@ -185,6 +201,17 @@ export default function ProductsTab({ products, categories, subcategories }: Pro
                   placeholder="sofa-3-seater.webp or https://…"
                 />
               </div>
+              {uploading && (
+                <div className="mt-2 flex items-center gap-2">
+                  <div className="h-2 flex-1 overflow-hidden rounded-full bg-cream-dark">
+                    <div
+                      className="h-full rounded-full bg-gold-500 transition-all duration-200"
+                      style={{ width: `${uploadProgress}%` }}
+                    />
+                  </div>
+                  <span className="text-xs font-medium text-wood-900/60">{uploadProgress}%</span>
+                </div>
+              )}
               <p className="mt-1 text-xs text-wood-900/50">
                 Uploads go to your Cloudflare R2 bucket; only the filename is saved here.
               </p>

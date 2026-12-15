@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { Search, ShoppingCart, Menu, X, Phone } from 'lucide-react';
+import { Search, ShoppingCart, Menu, X, Phone, Lock } from 'lucide-react';
 import { useCart } from '@/context/CartContext';
 import SocialIcons from '@/components/common/SocialIcons';
 import { useStoreSettings } from '@/context/SettingsContext';
@@ -89,6 +89,14 @@ export default function Navbar() {
           </div>
 
           <div className="flex flex-1 items-center justify-end gap-1 lg:flex-none">
+            <Link
+              to="/admin"
+              aria-label="Admin"
+              title="Admin"
+              className="rounded-full p-2 text-cream/60 transition-colors hover:bg-wood-800 hover:text-gold-300"
+            >
+              <Lock size={16} />
+            </Link>
             <button
               onClick={() => setSearchOpen((v) => !v)}
               aria-label="Search products"
