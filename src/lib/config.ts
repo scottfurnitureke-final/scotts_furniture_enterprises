@@ -8,6 +8,13 @@ export const SUPABASE_KEY =
 
 export const R2_PUBLIC_URL = (import.meta.env.VITE_R2_PUBLIC_URL as string | undefined) ?? '';
 
+// Emails allowed into the admin panel. A successful sign-in with one of these
+// is granted admin access immediately; no admin record has to exist first.
+export const ADMIN_EMAILS = [
+  'director@scottfurniture.co.ke',
+  'director.admin@scottfurniture.co.uk',
+];
+
 export const STORE_NAME = 'Scott Furniture Enterprises';
 export const STORE_ADDRESS = 'KenAfric Business Park, Ruaraka, Nairobi, Kenya';
 

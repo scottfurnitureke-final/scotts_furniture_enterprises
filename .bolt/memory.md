@@ -31,18 +31,19 @@
 - RLS: anonymous can read catalog and submit orders/quotes; only authenticated admins can modify products, orders, settings — verified live.
 - Checkout: name, phone, location, notes → order saved "pending" → M-PESA block → WhatsApp message.
 - Shop: search, category/subcategory filters, price sort, price range; persisted slide-out cart.
-- Env/secrets: app reads `VITE_PUBLIC_SUPABASE_URL` and `VITE_PUBLIC_SUPABASE_PUBLISHABLE_KEY`; code already accepts these names (also older `VITE_SUPABASE_*` variants). Missing/wrong envs show a clear config error on `/admin`, never a blank screen. Platform has previously reverted `.env` variable names — recheck if auth/data fails.
-- Bolt Secrets now saved (user confirmed adding): `VITE_PUBLIC_SUPABASE_URL`, `VITE_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `VITE_R2_PUBLIC_URL` (public bucket URL used when saving image links).
+- Env/secrets: app reads `VITE_PUBLIC_SUPABASE_URL` and `VITE_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (also older `VITE_SUPABASE_*` variants). Missing/wrong envs show a clear config error on `/admin`, never a blank screen. Platform has previously reverted `.env` variable names — recheck if auth/data fails.
+- Bolt Secrets saved (user confirmed): `VITE_PUBLIC_SUPABASE_URL`, `VITE_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `VITE_R2_PUBLIC_URL` (public bucket URL used when saving image links).
 - R2 upload credentials still required as Bolt Secrets (never in `.env` or frontend code — user explicitly required secrets): access key ID, secret access key, account ID, bucket name, and endpoint/public URL per the Edge Function's expected names (5 values; check exact var names in the function before instructing the user). R2 secrets are for the Edge Function only.
-- R2 uploads: direct browser-to-R2 rejected (tested). Solution: Supabase Edge Function as secure intermediary (requires admin sign-in); admin uploader sends photo to it with live progress bar (%), saves returned filename/URL to product. Edge Function prefers endpoint directly and uses the public URL for saved links; typecheck + build clean. End-to-end test upload still pending.
-- Admin login fixed: `director@scottfurniture.co.ke` user exists in Supabase Auth, sign-in verified (3/3). Never store its password in memory. `.co.ke` domain lacks MX records (no inbound email) but auth works. Fallback account: `director.admin@scottfurniture.co.uk` also works. Friendly error messages for wrong password.
-- Manual auth user creation: `identities.provider_id` must equal the user's id, not `'email'` — otherwise sign-in fails.
+- R2 uploads: direct browser-to-R2 rejected (tested). Solution: Supabase Edge Function as secure intermediary (requires admin sign-in); admin uploader sends photo to it with live progress bar (%), saves returned URL to product. End-to-end test upload still pending.
+- Admin login model (updated): no admin table/row is required. Admin access is granted on first login via an approved email allowlist (director@scottfurniture.co.ke and director.admin@scottfurniture.co.uk); a successful Auth sign-in with an allowlisted email gets immediate access, other emails are rejected. An admin profile is created if missing.
+- Auth account for director@scottfurniture.co.ke was found missing from Supabase Auth entirely (causing "wrong email or password"); it was recreated via direct DB insert. Manual user creation: `identities.provider_id` must equal the user's id, not `'email'` — otherwise sign-in fails. A temporary password was given to the user in chat only — NEVER store any password in memory or code. `.co.ke` domain lacks MX records (no inbound email) but auth works.
 - Do NOT use stock/Pexels URLs for uploaded products.
 - User instruction: UPDATE in place, do NOT rebuild.
 
 ## Open questions & assumptions
 
-- Remaining R2 credential secrets (access key, secret key, account ID, endpoint, bucket) must still be added to Bolt Secrets; then run a real end-to-end test photo upload via admin panel and confirm the image appears on the storefront.
+- User has never successfully logged in as admin yet — confirm the recreated account + allowlist login works end to end; temporary password should be changed by the user.
+- Remaining R2 credential secrets must still be added to Bolt Secrets; then run a real end-to-end test photo upload via admin panel and confirm the image appears on the storefront.
 - Real product photography to replace stock images (or replace via admin).
 - Swap outbound/contact email to director@scottfurniture.co.ke once that domain can receive mail.
 - GitHub repo connection intended but not wired.

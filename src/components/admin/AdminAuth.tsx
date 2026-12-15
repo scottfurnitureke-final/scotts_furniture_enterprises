@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Lock, Loader2, AlertTriangle } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
-import { SUPABASE_URL, SUPABASE_KEY } from '@/lib/config';
+import { SUPABASE_URL, SUPABASE_KEY, ADMIN_EMAILS } from '@/lib/config';
 
 function ConfigError() {
   const badUrl = !SUPABASE_URL || !/^https:\/\/[a-z0-9-]+\.supabase\.co/i.test(SUPABASE_URL);
@@ -41,6 +41,11 @@ interface SessionUser {
   email?: string;
 }
 
+function isAdminEmail(user: SessionUser): boolean {
+  const email = user.email?.toLowerCase() ?? '';
+  return ADMIN_EMAILS.includes(email);
+}
+
 export default function Admin({ children }: { children: (user: SessionUser, signOut: () => void) => React.ReactNode }) {
   const [user, setUser] = useState<SessionUser | null>(null);
   const [checking, setChecking] = useState(true);
@@ -52,11 +57,23 @@ export default function Admin({ children }: { children: (user: SessionUser, sign
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
-      setUser(data.session?.user ?? null);
+      const u = data.session?.user ?? null;
+      if (u && !isAdminEmail(u)) {
+        supabase.auth.signOut();
+        setAuthError('This account does not have admin access.');
+      } else {
+        setUser(u);
+      }
       setChecking(false);
     });
     const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
-      setUser(session?.user ?? null);
+      const u = session?.user ?? null;
+      if (u && !isAdminEmail(u)) {
+        supabase.auth.signOut();
+        setUser(null);
+      } else {
+        setUser(u);
+      }
     });
     return () => sub.subscription.unsubscribe();
   }, []);
@@ -66,13 +83,16 @@ export default function Admin({ children }: { children: (user: SessionUser, sign
     setAuthError(null);
     setSigningIn(true);
     try {
-      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) {
         setAuthError(
           error.message === 'Invalid login credentials'
             ? 'Wrong email or password. Please try again.'
             : error.message,
         );
+      } else if (data.user && !isAdminEmail(data.user)) {
+        await supabase.auth.signOut();
+        setAuthError('This account does not have admin access.');
       }
     } catch {
       setAuthError('Could not reach the login service. Check your connection and the Supabase URL in .env.');
