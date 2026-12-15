@@ -28,7 +28,11 @@
    - Standard CORS set on every response including preflight (OPTIONS).
 */
 
-import { S3Client, PutObjectCommand } from 'npm:@aws-sdk/client-s3@3.726.1';
+import {
+  S3Client,
+  PutObjectCommand,
+  // eslint-disable-next-line import/no-unresolved
+} from 'npm:@aws-sdk/client-s3@3.726.1';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -106,12 +110,27 @@ Deno.serve(async (req: Request) => {
     });
 
     const bytes = new Uint8Array(await file.arrayBuffer());
-    await s3.send(new PutObjectCommand({
-      Bucket: bucket,
-      Key: filename,
-      Body: bytes,
-      ContentType: file.type,
-    }));
+    try {
+      await s3.send(
+        new PutObjectCommand({
+          Bucket: bucket,
+          Key: filename,
+          Body: bytes,
+          ContentType: file.type,
+        }),
+      );
+    } catch (s3Err) {
+      const name = s3Err instanceof Error ? s3Err.name : 'UnknownError';
+      const message = s3Err instanceof Error ? s3Err.message : String(s3Err);
+      console.error('[r2-upload] R2 putObject failed:', name, message);
+      const status = name === 'EntityTooLarge' || name === 'MaxUploadSizeExceeded' ? 413 : 502;
+      return json(
+        {
+          error: `R2 rejected the upload (${name}): ${message}`,
+        },
+        status,
+      );
+    }
 
     const publicBase = (Deno.env.get('R2_PUBLIC_URL') ?? '').replace(/\/+$/, '');
     return json({ ok: true, filename, url: publicBase ? `${publicBase}/${filename}` : filename });

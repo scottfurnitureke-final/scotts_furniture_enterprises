@@ -100,7 +100,13 @@ export default function ProductsTab({ products, categories, subcategories }: Pro
     fd.append('path', `${Date.now()}-${slugify(file.name.replace(/\.[^.]+$/, ''))}`);
 
     const xhr = new XMLHttpRequest();
-    xhr.open('POST', `${(SUPABASE_URL ?? '').replace(/\/+$/, '')}/functions/v1/r2-upload`);
+    const url = `${(SUPABASE_URL ?? '').replace(/\/+$/, '')}/functions/v1/r2-upload`;
+    xhr.open('POST', url);
+    xhr.timeout = 60_000;
+    xhr.ontimeout = () => {
+      setUploading(false);
+      setSaveError('Upload timed out after 60 seconds. Try a smaller image or check your connection.');
+    };
     // Attach the caller's access token so the function's JWT check passes.
     supabase.auth.getSession().then(({ data }) => {
       const token = data.session?.access_token;
@@ -118,16 +124,24 @@ export default function ProductsTab({ products, categories, subcategories }: Pro
         const body = JSON.parse(xhr.responseText || '{}') as { filename?: string; url?: string; error?: string };
         if (xhr.status >= 200 && xhr.status < 300 && body.filename) {
           setForm((f) => ({ ...f, image_url: body.filename! }));
+        } else if (xhr.status === 401 || xhr.status === 403) {
+          setSaveError('Your admin session expired. Sign in again and retry the upload.');
         } else {
           setSaveError(body.error || `Upload failed (${xhr.status}).`);
+          // Surface the raw server response for debugging (console only).
+          console.error(`[r2-upload] ${xhr.status} ${url}`, xhr.responseText);
         }
       } catch {
-        setSaveError(`Upload failed (${xhr.status}).`);
+        console.error(`[r2-upload] ${xhr.status} ${url} — unparseable response:`, xhr.responseText);
+        setSaveError(`Upload failed (${xhr.status}). Unexpected server response.`);
       }
     };
     xhr.onerror = () => {
       setUploading(false);
-      setSaveError('Upload failed — network error. Check your connection and try again.');
+      console.error(`[r2-upload] Network/CORS failure calling ${url}. If the browser log shows a CORS error, confirm the function is deployed and reachable.`);
+      setSaveError(
+        `Upload failed — could not reach the upload service. Check your connection; if it persists the upload service may be unavailable.`,
+      );
     };
   };
 
