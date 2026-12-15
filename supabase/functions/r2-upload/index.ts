@@ -66,9 +66,10 @@ Deno.serve(async (req: Request) => {
 
     const accessKeyId = Deno.env.get('R2_ACCESS_KEY_ID');
     const secretAccessKey = Deno.env.get('R2_SECRET_ACCESS_KEY');
-    const accountId = Deno.env.get('R2_ACCOUNT_ID');
-    const endpoint = Deno.env.get('R2_S3_ENDPOINT')
-      ?? (accountId ? `https://${accountId}.r2.cloudflarestorage.com` : null);
+    const endpoint = Deno.env.get('R2_ENDPOINT')
+      ?? (Deno.env.get('R2_ACCOUNT_ID')
+        ? `https://${Deno.env.get('R2_ACCOUNT_ID')}.r2.cloudflarestorage.com`
+        : null);
     const bucket = Deno.env.get('R2_BUCKET') ?? 'scottsfurniture';
 
     if (!accessKeyId || !secretAccessKey || !endpoint) {
@@ -112,7 +113,7 @@ Deno.serve(async (req: Request) => {
       ContentType: file.type,
     }));
 
-    const publicBase = (Deno.env.get('R2_PUBLIC_BASE_URL') ?? '').replace(/\/+$/, '');
+    const publicBase = (Deno.env.get('R2_PUBLIC_URL') ?? '').replace(/\/+$/, '');
     return json({ ok: true, filename, url: publicBase ? `${publicBase}/${filename}` : filename });
   } catch (err) {
     return json({ error: err instanceof Error ? err.message : 'Upload failed.' }, 500);
