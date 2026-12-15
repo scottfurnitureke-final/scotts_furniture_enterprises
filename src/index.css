@@ -1,0 +1,57 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply bg-cream text-wood-900 font-sans;
+  }
+  h1, h2, h3 {
+    @apply font-bold tracking-tight;
+  }
+}
+
+@layer components {
+  .btn-gold {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-gold-500 px-5 py-2.5 text-sm font-semibold text-wood-950 transition-colors hover:bg-gold-400 active:bg-gold-600 disabled:opacity-60;
+  }
+  .btn-outline {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-wood-900/20 px-5 py-2.5 text-sm font-semibold text-wood-900 transition-colors hover:border-wood-900 hover:bg-wood-900 hover:text-cream disabled:opacity-60;
+  }
+  .btn-whatsapp {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-whatsapp px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-whatsapp-dark active:bg-whatsapp-dark disabled:opacity-60;
+  }
+  .btn-outline-whatsapp {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-whatsapp px-5 py-2.5 text-sm font-semibold text-whatsapp-dark transition-colors hover:bg-whatsapp hover:text-white disabled:opacity-60;
+  }
+  .input {
+    @apply w-full rounded-lg border border-wood-900/15 bg-white px-3.5 py-2.5 text-sm text-wood-900 placeholder-wood-900/40 outline-none transition-colors focus:border-gold-500 focus:ring-2 focus:ring-gold-500/25;
+  }
+  .label {
+    @apply mb-1.5 block text-sm font-medium text-wood-900;
+  }
+}
+
+.container-app {
+  @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;
+}
+
+/* 3D coin-flip for the header logo */
+.logo-flip-stage {
+  perspective: 600px;
+}
+.logo-flip {
+  transform-style: preserve-3d;
+  will-change: transform;
+  animation: coin-flip 3s ease-in-out infinite;
+}
+.logo-flip:hover,
+.logo-flip:active {
+  animation: none;
+  transform: rotateY(360deg);
+  transition: transform 0.6s ease-in-out;
+}

@@ -1,0 +1,234 @@
+import { Link } from 'react-router-dom';
+import { Truck, Smartphone, ShieldCheck, Quote, Star, MessageCircle } from 'lucide-react';
+import { useCategories, useProducts } from '@/lib/queries';
+import { resolveImageUrl } from '@/lib/images';
+import { DEFAULT_WHATSAPP } from '@/lib/config';
+import ProductCard from '@/components/product/ProductCard';
+import { SectionHeading, TrustBadges, WhatsAppFloat } from '@/components/common/Sections';
+import SocialIcons from '@/components/common/SocialIcons';
+
+const HERO_IMAGE =
+  'https://images.pexels.com/photos/39828916/pexels-photo-39828916.jpeg?auto=compress&cs=tinysrgb&w=1920';
+
+const TESTIMONIALS = [
+  {
+    name: 'Grace W.',
+    location: 'Nairobi',
+    text: 'The sofa set is even better than the pictures. Delivery was fast within Nairobi. Truly quality furniture.',
+  },
+  {
+    name: 'James K.',
+    location: 'Nakuru',
+    text: 'Ordered a dining table on WhatsApp on Monday and it reached Nakuru by Friday. Solid wood, fair price, smooth process.',
+  },
+  {
+    name: 'Achieng’ O.',
+    location: 'Kisumu',
+    text: 'The king bed transformed my bedroom. Cash on delivery meant zero risk. I recommend Scotts to all my friends.',
+  },
+];
+
+export default function Home() {
+  const { categories } = useCategories();
+  const { products: featured, loading } = useProducts({ featuredOnly: true, sort: 'featured', limit: 8 });
+
+  return (
+    <>
+      {/* Hero */}
+      <section className="relative">
+        <div className="absolute inset-0">
+          <img
+            src={HERO_IMAGE}
+            alt="Modern living room sofa"
+            className="h-full w-full object-cover"
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-wood-950/90 via-wood-950/70 to-wood-950/30" />
+        </div>
+        <div className="container-app relative flex min-h-[70vh] items-center py-20 sm:min-h-[78vh]">
+          <div className="max-w-2xl">
+            <h1 className="font-display text-4xl font-bold leading-tight text-cream sm:text-5xl lg:text-6xl">
+              Comfort That <span className="text-gold-400">Feels Like Home</span>
+            </h1>
+            <p className="mt-5 max-w-xl text-base leading-relaxed text-cream/85 sm:text-lg">
+              Quality furniture in Nairobi, delivered across Kenya.
+            </p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <Link to="/shop" className="btn-gold px-7 py-3 text-base">
+                Shop Now
+              </Link>
+              <a
+                href={`https://wa.me/${DEFAULT_WHATSAPP}`}
+                target="_blank"
+                rel="noreferrer"
+                className="btn-whatsapp px-7 py-3 text-base"
+              >
+                <MessageCircle size={18} />
+                WhatsApp Us
+              </a>
+            </div>
+            <SocialIcons className="mt-6" />
+          </div>
+        </div>
+      </section>
+
+      <TrustBadges />
+
+      {/* Categories */}
+      <section className="container-app py-14 sm:py-16">
+        <SectionHeading eyebrow="Browse" title="Shop by Category" linkTo="/shop" linkLabel="View all furniture" />
+        <div className="grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4">
+          {categories.slice(0, 5).map((cat) => (
+            <Link
+              key={cat.id}
+              to={`/shop/${cat.slug}`}
+              className="group relative overflow-hidden rounded-xl shadow-card transition-all duration-300 hover:-translate-y-1 hover:shadow-card-hover"
+            >
+              <div className="aspect-[4/3] overflow-hidden bg-cream-dark">
+                <img
+                  src={resolveImageUrl(cat.image)}
+                  alt={cat.name}
+                  loading="lazy"
+                  className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                />
+              </div>
+              <div className="absolute inset-0 bg-gradient-to-t from-wood-950/85 via-wood-950/20 to-transparent" />
+              <div className="absolute inset-x-0 bottom-0 p-4">
+                <h3 className="font-display text-base font-bold text-cream sm:text-xl">{cat.name}</h3>
+                <p className="mt-0.5 text-[11px] text-cream/70 sm:text-xs">
+                  Explore collection →
+                </p>
+              </div>
+            </Link>
+          ))}
+          {/* Fill 4-col grid evenly: a "Shop All" card when 5 items leave a gap */}
+          <Link
+            to="/shop"
+            className="group relative flex aspect-[4/3] items-center justify-center overflow-hidden rounded-xl bg-wood-900 transition-all duration-300 hover:-translate-y-1 hover:shadow-card-hover"
+          >
+            <div className="text-center">
+              <p className="font-display text-base font-bold text-gold-400 sm:text-xl">Shop All</p>
+              <p className="mt-0.5 text-[11px] text-cream/60 sm:text-xs">Everything, one place</p>
+            </div>
+          </Link>
+        </div>
+      </section>
+
+      {/* Featured products */}
+      <section className="bg-white py-14 sm:py-16">
+        <div className="container-app">
+          <SectionHeading
+            eyebrow="Handpicked"
+            title="Featured Products"
+            linkTo="/shop"
+            linkLabel="Browse the full shop"
+          />
+          {loading ? (
+            <div className="grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <div key={i} className="animate-pulse rounded-xl bg-cream-dark" style={{ height: 320 }} />
+              ))}
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4">
+              {featured.map((p) => (
+                <ProductCard key={p.id} product={p} />
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Why us */}
+      <section className="container-app py-14 sm:py-16">
+        <div className="grid items-center gap-10 lg:grid-cols-2">
+          <div>
+            <SectionHeading eyebrow="Why Scott" title="Furniture Built for Kenyan Homes" />
+            <ul className="space-y-5">
+              {[
+                {
+                  icon: Truck,
+                  title: 'Nationwide delivery',
+                  desc: 'From our Nairobi base to Kisumu, Mombasa, Nakuru and beyond.',
+                },
+                {
+                  icon: Smartphone,
+                  title: 'Pay with M-PESA or on delivery',
+                  desc: 'Paybill 247247 · Account 560559, or cash when your furniture arrives.',
+                },
+                {
+                  icon: ShieldCheck,
+                  title: 'Craftsmanship guarantee',
+                  desc: 'Solid frames, quality fabrics and a guarantee on every piece we sell.',
+                },
+              ].map(({ icon: Icon, title, desc }) => (
+                <li key={title} className="flex gap-4">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-gold-100 text-gold-600">
+                    <Icon size={20} />
+                  </span>
+                  <div>
+                    <h3 className="text-base font-bold text-wood-900">{title}</h3>
+                    <p className="mt-1 text-sm leading-relaxed text-wood-900/65">{desc}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <Link to="/about" className="btn-outline mt-8">
+              Learn More About Us
+            </Link>
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <img
+              src={resolveImageUrl('https://images.pexels.com/photos/6580416/pexels-photo-6580416.jpeg?auto=compress&cs=tinysrgb&h=650&w=940')}
+              alt="Coffee table detail"
+              loading="lazy"
+              className="aspect-[3/4] w-full rounded-xl object-cover shadow-card"
+            />
+            <img
+              src={resolveImageUrl('https://images.pexels.com/photos/7587809/pexels-photo-7587809.jpeg?auto=compress&cs=tinysrgb&h=650&w=940')}
+              alt="Bedroom furniture"
+              loading="lazy"
+              className="mt-8 aspect-[3/4] w-full rounded-xl object-cover shadow-card"
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* Testimonials */}
+      <section className="bg-wood-900 py-14 sm:py-16">
+        <div className="container-app">
+          <div className="mb-10 text-center">
+            <p className="mb-1 text-sm font-semibold uppercase tracking-wider text-gold-400">
+              Testimonials
+            </p>
+            <h2 className="font-display text-2xl font-bold text-cream sm:text-3xl">
+              Loved Across Kenya
+            </h2>
+          </div>
+          <div className="grid gap-6 md:grid-cols-3">
+            {TESTIMONIALS.map((t) => (
+              <figure
+                key={t.name}
+                className="rounded-xl bg-wood-800 p-6 shadow-card transition-transform duration-300 hover:-translate-y-1"
+              >
+                <Quote size={22} className="text-gold-400" />
+                <blockquote className="mt-3 text-sm leading-relaxed text-cream/85">
+                  {t.text}
+                </blockquote>
+                <div className="mt-4 flex gap-0.5">
+                  {Array.from({ length: 5 }).map((_, i) => (
+                    <Star key={i} size={14} className="fill-gold-400 text-gold-400" />
+                  ))}
+                </div>
+                <figcaption className="mt-3 text-sm font-semibold text-gold-300">
+                  {t.name} <span className="font-normal text-cream/50">— {t.location}</span>
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <WhatsAppFloat />
+    </>
+  );
+}
