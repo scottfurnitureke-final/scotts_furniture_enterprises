@@ -32,7 +32,7 @@ export default function Home() {
   const { products: allProducts } = useProducts({ limit: 12 });
 
   const heroPhotos = allProducts
-    .map((p) => p.image_url)
+    .flatMap((p) => [p.image_url, ...(p.images ?? [])])
     .filter((u): u is string => !!u)
     .slice(0, 4);
 

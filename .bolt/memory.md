@@ -16,40 +16,41 @@
 
 ## Visual design & UX direction
 
-- Theme: dark brown `#2B1A12` + white + cream `#F9F5F0`; yellow `#F5B301` only as small accent (price tags, button accents); older gold `#C98A2B` retired.
+- Theme: dark brown `#2B1A12` + white + cream `#F9F5F0`; yellow `#F5B301` only as small accent; older gold `#C98A2B` retired.
 - Header logo: user-uploaded image with 3D coin-flip animation (360° over 3s, 2s pause, loop; tap/hover flips once); small on mobile. Footer logo static; same image as favicon.
-- Homepage hero is a full-screen slideshow behind the welcome text: up to 4 product main photos (4s each, slow zoom + cross-fade), then a centered-logo slide on dark background for 4s, then loop. Fewer than 4 products → reuse photos to fill slots; no photos → logo slide + default gradient fallback so the hero is never empty.
-- Slideshow controls: dots + arrows at bottom, pause on hover (desktop), swipe on mobile. Dark gradient/overlay behind welcome text/buttons guarantees readability.
-- Navbar: Home, Shop, Living Room, Bedroom, Dining, Office, Outdoor, About, Contact + search + cart badge + WhatsApp button + small admin lock icon.
+- Homepage hero: full-screen slideshow behind welcome text — up to 4 product photos (4s each, slow zoom + cross-fade), then centered-logo slide 4s, loop. Fallback to logo slide + gradient so hero is never empty. Dots + arrows, pause on hover, swipe on mobile.
+- Product page: gallery carousel — large main photo + thumbnails below; thumbnail click switches photo; auto-advance every 4s, pause on hover/tap. Single-photo products render as plain image, no carousel UI.
+- Zoom: desktop hover = magnifying lens following cursor, scroll wheel zoom in/out; tap/click opens full-screen viewer with pinch zoom, swipe between photos, thumbnails, X to close.
+- Shop cards: cycle through gallery photos every 2s on hover with dots; single-photo cards unchanged.
 - Product cards: image, name, category, KSh price (yellow tag), strikethrough old price, Add to Cart + WhatsApp buttons.
-- Footer: Nairobi contact/phone/hours, quick links, socials, Admin Login, copyright.
+- Navbar: Home, Shop, Living Room, Bedroom, Dining, Office, Outdoor, About, Contact + search + cart badge + WhatsApp button + admin lock icon.
 - Fully responsive; admin must work well on phones; images lazy-load with fallback.
 
 ## Decisions, constraints & rationale
 
 - Stack: Vite + React + TS + Tailwind; Lucide icons; `@/` alias; no extra UI/icon packages (per `.bolt/prompt`).
 - Supabase for DB + auth only — never Supabase Storage; product images on Cloudflare R2. Build outputs `index.html` at `dist/` root.
-- Tables: categories, subcategories (unique index on slug), products, orders, settings, bulk quotes. Seeded: 5 categories, 16 subcategories, 17 products (stock photos pending real photography).
+- Tables: categories, subcategories, products, orders, settings, bulk quotes. Products has `image_url` (main) + `images` array — no schema change was needed for multi-photo. Seeded: 5 categories, 16 subcategories, 17 products.
 - RLS: anonymous can read catalog and submit orders/quotes; only authenticated admins can modify products, orders, settings — verified live.
 - Checkout: name, phone, location, notes → order saved "pending" → M-PESA block → WhatsApp message.
 - Shop: search, category/subcategory filters, price sort, price range; persisted slide-out cart.
-- Hero slideshow implemented as its own component wired into the homepage, pulling product main photos from Supabase/R2; typecheck and build pass, but visual verification in browser is pending.
-- Env/secrets: app reads `VITE_PUBLIC_SUPABASE_URL` and `VITE_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (also older `VITE_SUPABASE_*` variants). Missing/wrong envs show a clear config error on `/admin`, never a blank screen. Platform has previously reverted `.env` variable names — recheck if auth/data fails.
-- All six R2 credentials are saved as Bolt Secrets (never in `.env` or frontend code — user explicitly required secrets), including the public URL used to build `R2_PUBLIC_URL/filename` for saved image links. Exact secret var names must match the Edge Function's expectations.
-- R2 uploads: direct browser-to-R2 rejected (tested). Solution: Supabase Edge Function `r2-upload` as secure intermediary (requires admin sign-in); admin uploader sends photo to it with live progress bar (%), saves returned URL to product.
-- `r2-upload` Edge Function: earlier "Upload failed - network error" was the function never being deployed; since deployed. It surfaces real R2 errors in admin panel/console; 60s uploads report timeout; expired admin sessions prompt re-login.
-- Bucket CORS for PUT is NOT needed — browser never uploads to R2 directly. Read access works from any domain by default.
-- Admin login model: no admin table/row required. Admin access granted on first login via an approved email allowlist (director@scottfurniture.co.ke and director.admin@scottfurniture.co.uk); successful Auth sign-in with an allowlisted email gets immediate access, other emails rejected. Admin profile created if missing.
-- Auth account for director@scottfurniture.co.ke was missing from Supabase Auth; recreated via direct DB insert. Manual user creation: `identities.provider_id` must equal the user's id, not `'email'` — otherwise sign-in fails. `.co.ke` domain lacks MX records (no inbound email) but auth works.
+- Multi-photo gallery (new): admin form has 4 upload slots (Photo 1 = main), each with upload via `r2-upload` Edge Function (same progress bar), preview, replace, remove, and left/right reorder; all URLs saved to `image_url` + `images`. Shared helper + dedicated gallery component; typecheck/build pass.
+- Hero updated to pull all gallery photos (not just main photos) from Supabase/R2.
+- Env/secrets: app reads `VITE_PUBLIC_SUPABASE_URL` and `VITE_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (plus older `VITE_SUPABASE_*` variants). Missing/wrong envs show a clear config error on `/admin`, never a blank screen. Platform has previously reverted `.env` names — recheck if auth/data fails.
+- All six R2 credentials saved as Bolt Secrets (never in `.env` or frontend code — explicit user requirement), including the public URL used to build `R2_PUBLIC_URL/filename`. Secret var names must match the Edge Function's expectations.
+- R2 uploads: direct browser-to-R2 rejected (tested); solution is Supabase Edge Function `r2-upload` (requires admin sign-in), deployed and surfacing real R2 errors; 60s timeout on slow uploads; expired sessions prompt re-login.
+- Bucket CORS for PUT not needed (no direct browser upload); reads work from any domain.
+- Admin login model: no admin table; access via approved email allowlist (director@scottfurniture.co.ke, director.admin@scottfurniture.co.uk); allowlisted successful sign-in gets immediate access, others rejected. Admin profile auto-created.
+- Recreated director auth account via direct DB insert; `identities.provider_id` must equal the user's id, not `'email'`. `.co.ke` domain lacks MX records but auth works.
 - Do NOT use stock/Pexels URLs for uploaded products.
 - User instruction: UPDATE in place, do NOT rebuild.
 
 ## Open questions & assumptions
 
-- Hero slideshow: implemented and building, but not visually verified — confirm logo slide renders, text readability, and swipe/dots behavior in preview.
-- User has never successfully logged in as admin yet — confirm the recreated account + allowlist login works end to end. Admin password change still outstanding.
-- Confirm the R2 photo upload works end to end after the `r2-upload` deployment fix (user asked to retry; result not yet confirmed).
-- Real product photography to replace stock images (or replace via admin).
+- Multi-photo gallery: built and test photos set on "Nairobi 3-Seater Fabric Sofa" (main + 3 angles), but not visually verified — check carousel, thumbnail switching, 4s auto-advance, desktop lens zoom + scroll wheel, mobile pinch/full-screen/swipe, and shop-card hover cycling on desktop + phone.
+- Admin login end-to-end still unconfirmed (recreated account + allowlist); admin password change outstanding.
+- Confirm R2 photo upload works end to end (post-deployment fix; multi-photo uploader adds more surface to verify).
+- Real product photography to replace stock images.
 - Swap outbound/contact email to director@scottfurniture.co.ke once that domain can receive mail.
 - GitHub repo connection intended but not wired.
 - Verify M-PESA checkout block final state after earlier duplicated-block fix.

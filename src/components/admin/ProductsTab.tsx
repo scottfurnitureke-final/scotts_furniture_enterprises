@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Plus, Pencil, Trash2, Upload, Loader2 } from 'lucide-react';
+import { Plus, Pencil, Trash2, Upload, Loader2, ChevronLeft, ChevronRight } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { formatKES, slugify, stripToFilename } from '@/lib/format';
 import { SUPABASE_URL, R2_PUBLIC_URL } from '@/lib/config';
+import { resolveImageUrl } from '@/lib/images';
 import type { Category, Product, Subcategory } from '@/lib/types';
 
 const EMPTY = {
@@ -12,7 +13,7 @@ const EMPTY = {
   old_price: '',
   category_id: '',
   subcategory_id: '',
-  image_url: '',
+  photos: ['', '', '', ''] as string[],
   stock: '0',
   featured: false,
 };
@@ -29,7 +30,7 @@ export default function ProductsTab({ products, categories, subcategories }: Pro
   const [form, setForm] = useState({ ...EMPTY });
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [uploading, setUploading] = useState(false);
+  const [uploadingSlot, setUploadingSlot] = useState<number | null>(null);
   const [uploadProgress, setUploadProgress] = useState(0);
 
   const openNew = () => {
@@ -48,7 +49,11 @@ export default function ProductsTab({ products, categories, subcategories }: Pro
       old_price: p.old_price ? String(p.old_price) : '',
       category_id: p.category_id ?? '',
       subcategory_id: p.subcategory_id ?? '',
-      image_url: p.image_url ?? '',
+      photos: [
+        p.image_url ?? '',
+        ...(p.images ?? []),
+        '', '', '', '',
+      ].slice(0, 4) as string[],
       stock: String(p.stock),
       featured: p.featured,
     });
@@ -60,6 +65,7 @@ export default function ProductsTab({ products, categories, subcategories }: Pro
     e.preventDefault();
     setSaveError(null);
     setSaving(true);
+    const photos = form.photos.map((p) => p.trim()).filter(Boolean).slice(0, 4);
     const payload = {
       name: form.name.trim(),
       slug: editing ? editing.slug : slugify(form.name),
@@ -68,7 +74,8 @@ export default function ProductsTab({ products, categories, subcategories }: Pro
       old_price: form.old_price ? parseFloat(form.old_price) : null,
       category_id: form.category_id || null,
       subcategory_id: form.subcategory_id || null,
-      image_url: form.image_url.trim() || null,
+      image_url: photos[0] ?? null,
+      images: photos.slice(1),
       stock: parseInt(form.stock, 10) || 0,
       featured: form.featured,
     };
@@ -90,9 +97,9 @@ export default function ProductsTab({ products, categories, subcategories }: Pro
     window.location.reload();
   };
 
-  const uploadPhoto = (file: File) => {
+  const uploadPhoto = (file: File, slot: number) => {
     setSaveError(null);
-    setUploading(true);
+    setUploadingSlot(slot);
     setUploadProgress(0);
 
     const fd = new FormData();
@@ -104,7 +111,7 @@ export default function ProductsTab({ products, categories, subcategories }: Pro
     xhr.open('POST', url);
     xhr.timeout = 60_000;
     xhr.ontimeout = () => {
-      setUploading(false);
+      setUploadingSlot(null);
       setSaveError('Upload timed out after 60 seconds. Try a smaller image or check your connection.');
     };
     // Attach the caller's access token so the function's JWT check passes.
@@ -118,12 +125,16 @@ export default function ProductsTab({ products, categories, subcategories }: Pro
       if (e.lengthComputable) setUploadProgress(Math.round((e.loaded / e.total) * 100));
     };
     xhr.onload = () => {
-      setUploading(false);
+      setUploadingSlot(null);
       setUploadProgress(100);
       try {
         const body = JSON.parse(xhr.responseText || '{}') as { filename?: string; url?: string; error?: string };
         if (xhr.status >= 200 && xhr.status < 300 && body.filename) {
-          setForm((f) => ({ ...f, image_url: body.filename! }));
+          setForm((f) => {
+            const photos = [...f.photos];
+            photos[slot] = body.filename!;
+            return { ...f, photos };
+          });
         } else if (xhr.status === 401 || xhr.status === 403) {
           setSaveError('Your admin session expired. Sign in again and retry the upload.');
         } else {
@@ -137,12 +148,39 @@ export default function ProductsTab({ products, categories, subcategories }: Pro
       }
     };
     xhr.onerror = () => {
-      setUploading(false);
+      setUploadingSlot(null);
       console.error(`[r2-upload] Network/CORS failure calling ${url}. If the browser log shows a CORS error, confirm the function is deployed and reachable.`);
       setSaveError(
         `Upload failed — could not reach the upload service. Check your connection; if it persists the upload service may be unavailable.`,
       );
     };
+  };
+
+  const setPhoto = (slot: number, value: string) => {
+    setForm((f) => {
+      const photos = [...f.photos];
+      photos[slot] = value;
+      return { ...f, photos };
+    });
+  };
+
+  const removePhoto = (slot: number) => {
+    setForm((f) => {
+      const photos = [...f.photos];
+      photos.splice(slot, 1);
+      while (photos.length < 4) photos.push('');
+      return { ...f, photos };
+    });
+  };
+
+  const movePhoto = (slot: number, dir: -1 | 1) => {
+    setForm((f) => {
+      const photos = [...f.photos];
+      const target = slot + dir;
+      if (target < 0 || target >= 4) return f;
+      [photos[slot], photos[target]] = [photos[target], photos[slot]];
+      return { ...f, photos };
+    });
   };
 
   return (
@@ -192,30 +230,90 @@ export default function ProductsTab({ products, categories, subcategories }: Pro
               </select>
             </div>
             <div className="sm:col-span-2">
-              <label className="label" htmlFor="p-img">Photo (upload or paste URL)</label>
-              <div className="flex flex-wrap items-center gap-2">
-                <label className="btn-outline cursor-pointer">
-                  {uploading ? <Loader2 size={15} className="animate-spin" /> : <Upload size={15} />}
-                  {uploading ? 'Uploading…' : 'Upload Photo'}
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      if (f) uploadPhoto(f);
-                    }}
-                  />
-                </label>
-                <input
-                  id="p-img"
-                  className="input flex-1"
-                  value={form.image_url}
-                  onChange={(e) => setForm({ ...form, image_url: e.target.value })}
-                  placeholder="sofa-3-seater.webp or https://…"
-                />
+              <span className="label">Photos (Photo 1 is the main photo — up to 4)</span>
+              <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {form.photos.map((photo, slot) => (
+                  <div key={slot} className="rounded-lg border border-wood-900/10 bg-cream/40 p-2">
+                    <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wide text-wood-900/60">
+                      {slot === 0 ? 'Photo 1 · Main' : `Photo ${slot + 1}`}
+                    </p>
+                    {photo ? (
+                      <div className="relative">
+                        <img
+                          src={resolveImageUrl(photo)}
+                          alt={`Photo ${slot + 1}`}
+                          className="aspect-square w-full rounded-md object-cover"
+                        />
+                        <div className="mt-1.5 flex items-center justify-between gap-1">
+                          <div className="flex gap-1">
+                            <button
+                              type="button"
+                              onClick={() => movePhoto(slot, -1)}
+                              disabled={slot === 0}
+                              aria-label="Move left"
+                              className="rounded p-1 text-wood-900/50 hover:bg-wood-900/5 hover:text-wood-900 disabled:opacity-30"
+                            >
+                              <ChevronLeft size={14} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => movePhoto(slot, 1)}
+                              disabled={slot === 3 || (!form.photos[slot + 1] && slot !== 0)}
+                              aria-label="Move right"
+                              className="rounded p-1 text-wood-900/50 hover:bg-wood-900/5 hover:text-wood-900 disabled:opacity-30"
+                            >
+                              <ChevronRight size={14} />
+                            </button>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => removePhoto(slot)}
+                            aria-label="Remove photo"
+                            className="rounded p-1 text-error hover:bg-error/10"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                        <label className="mt-1 flex cursor-pointer items-center justify-center gap-1 rounded-md border border-wood-900/15 py-1 text-[11px] font-semibold text-wood-900/70 hover:bg-cream-dark">
+                          <Upload size={11} /> Replace
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={(e) => {
+                              const f = e.target.files?.[0];
+                              if (f) uploadPhoto(f, slot);
+                              e.target.value = '';
+                            }}
+                          />
+                        </label>
+                      </div>
+                    ) : (
+                      <label
+                        className={`flex aspect-square cursor-pointer flex-col items-center justify-center gap-1 rounded-md border-2 border-dashed border-wood-900/20 text-wood-900/40 hover:border-gold-500 hover:text-gold-600 ${
+                          uploadingSlot === slot ? 'border-gold-500 text-gold-600' : ''
+                        }`}
+                      >
+                        {uploadingSlot === slot ? <Loader2 size={18} className="animate-spin" /> : <Upload size={18} />}
+                        <span className="text-[11px] font-semibold">
+                          {uploadingSlot === slot ? `${uploadProgress}%` : 'Upload'}
+                        </span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            if (f) uploadPhoto(f, slot);
+                            e.target.value = '';
+                          }}
+                        />
+                      </label>
+                    )}
+                  </div>
+                ))}
               </div>
-              {uploading && (
+              {uploadingSlot !== null && (
                 <div className="mt-2 flex items-center gap-2">
                   <div className="h-2 flex-1 overflow-hidden rounded-full bg-cream-dark">
                     <div
@@ -223,11 +321,11 @@ export default function ProductsTab({ products, categories, subcategories }: Pro
                       style={{ width: `${uploadProgress}%` }}
                     />
                   </div>
-                  <span className="text-xs font-medium text-wood-900/60">{uploadProgress}%</span>
+                  <span className="text-xs font-medium text-wood-900/60">Uploading photo {uploadingSlot + 1}… {uploadProgress}%</span>
                 </div>
               )}
               <p className="mt-1 text-xs text-wood-900/50">
-                Uploads go to your Cloudflare R2 bucket; only the filename is saved here.
+                Uploads go to your Cloudflare R2 bucket; only the filename is saved here. Photo 1 shows first everywhere.
               </p>
             </div>
             <div className="sm:col-span-2">
@@ -262,7 +360,19 @@ export default function ProductsTab({ products, categories, subcategories }: Pro
           <tbody className="divide-y divide-wood-900/5">
             {products.map((p) => (
               <tr key={p.id} className="hover:bg-cream/50">
-                <td className="px-4 py-3 font-medium text-wood-900">{p.name}</td>
+                <td className="px-4 py-3 font-medium text-wood-900">
+                  <div className="flex items-center gap-2">
+                    {p.image_url && (
+                      <img
+                        src={resolveImageUrl(p.image_url)}
+                        alt=""
+                        loading="lazy"
+                        className="h-9 w-9 rounded-md object-cover"
+                      />
+                    )}
+                    <span>{p.name}</span>
+                  </div>
+                </td>
                 <td className="px-4 py-3">{formatKES(p.price)}</td>
                 <td className="px-4 py-3">
                   <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${p.stock > 0 ? 'bg-success/10 text-success' : 'bg-error/10 text-error'}`}>

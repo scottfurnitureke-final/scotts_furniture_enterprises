@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { MessageCircle, ShoppingCart, Truck, ShieldCheck, ImageOff, ChevronRight } from 'lucide-react';
+import { MessageCircle, ShoppingCart, Truck, ShieldCheck, ChevronRight } from 'lucide-react';
 import { useProductBySlug, useProducts, useCategories, useSubcategories } from '@/lib/queries';
-import { resolveImageUrl } from '@/lib/images';
 import { formatKES } from '@/lib/format';
 import { buildWhatsAppUrl } from '@/lib/whatsapp';
 import { useCart } from '@/context/CartContext';
 import ProductCard from '@/components/product/ProductCard';
+import ProductGallery from '@/components/product/ProductGallery';
+import { displayGallery } from '@/lib/gallery';
 import { WhatsAppFloat } from '@/components/common/Sections';
 
 export default function ProductDetail() {
@@ -16,14 +17,8 @@ export default function ProductDetail() {
   const { subcategories } = useSubcategories();
   const { add } = useCart();
   const [qty, setQty] = useState(1);
-  const [activeImage, setActiveImage] = useState(0);
-  const [failed, setFailed] = useState(false);
 
-  const gallery = useMemo(() => {
-    if (!product) return [];
-    const imgs = [product.image_url, ...(product.images ?? [])].filter(Boolean) as string[];
-    return imgs.length ? imgs : [null];
-  }, [product]);
+  const gallery = useMemo(() => (product ? displayGallery(product) : []), [product]);
 
   const category = categories.find((c) => c.id === product?.category_id);
   const subcategory = subcategories.find((s) => s.id === product?.subcategory_id);
@@ -71,37 +66,7 @@ export default function ProductDetail() {
       <div className="grid gap-8 lg:grid-cols-2 lg:gap-12">
         {/* Gallery */}
         <div>
-          <div className="aspect-[4/3] overflow-hidden rounded-xl bg-white shadow-card">
-            {failed ? (
-              <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-wood-900/30">
-                <ImageOff size={36} />
-                <span className="text-sm">Image unavailable</span>
-              </div>
-            ) : (
-              <img
-                src={resolveImageUrl(gallery[activeImage])}
-                alt={product.name}
-                onError={() => setFailed(true)}
-                className="h-full w-full object-cover"
-              />
-            )}
-          </div>
-          {gallery.length > 1 && (
-            <div className="mt-3 flex gap-2 overflow-x-auto">
-              {gallery.map((g, i) => (
-                <button
-                  key={i}
-                  onClick={() => setActiveImage(i)}
-                  className={`h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 transition-colors ${
-                    activeImage === i ? 'border-gold-500' : 'border-transparent opacity-70'
-                  }`}
-                  aria-label={`View image ${i + 1}`}
-                >
-                  <img src={resolveImageUrl(g)} alt="" loading="lazy" className="h-full w-full object-cover" />
-                </button>
-              ))}
-            </div>
-          )}
+          <ProductGallery photos={gallery} alt={product.name} />
         </div>
 
         {/* Info */}
