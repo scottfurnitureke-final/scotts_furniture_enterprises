@@ -102,7 +102,7 @@ export default function CartDrawer() {
                 <span className="text-xl font-bold text-wood-900">{formatKES(total)}</span>
               </div>
               <Link to="/checkout" onClick={closeCart} className="btn-gold w-full">
-                Checkout
+                Buy Now — Checkout
               </Link>
             </div>
           </>

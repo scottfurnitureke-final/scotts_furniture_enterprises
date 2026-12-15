@@ -44,4 +44,12 @@ export interface OrderRecord {
   total: number;
   status: string;
   created_at: string;
+  delivery_location?: string | null;
+  delivery_address?: string | null;
+  delivery_option?: 'pickup' | 'delivery' | null;
+  delivery_fee?: number | null;
+  payment_method?: 'on_delivery' | 'mpesa' | null;
+  mpesa_code?: string | null;
+  mpesa_amount?: number | null;
+  notes?: string | null;
 }
