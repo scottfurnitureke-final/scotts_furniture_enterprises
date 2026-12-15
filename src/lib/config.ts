@@ -1,7 +1,10 @@
-export const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+export const SUPABASE_URL =
+  (import.meta.env.VITE_SUPABASE_URL as string | undefined) ??
+  (import.meta.env.VITE_PUBLIC_SUPABASE_URL as string | undefined);
 export const SUPABASE_KEY =
   (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined) ??
-  (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined);
+  (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) ??
+  (import.meta.env.VITE_PUBLIC_SUPABASE_PUBLISHABLE_KEY as string | undefined);
 
 export const R2_PUBLIC_URL = (import.meta.env.VITE_R2_PUBLIC_URL as string | undefined) ?? '';
 
@@ -23,8 +26,8 @@ export const SOCIALS = [
 
 export function missingEnvVars(): string[] {
   const missing: string[] = [];
-  if (!SUPABASE_URL) missing.push('VITE_SUPABASE_URL');
-  if (!SUPABASE_KEY) missing.push('VITE_SUPABASE_PUBLISHABLE_KEY');
+  if (!SUPABASE_URL) missing.push('VITE_PUBLIC_SUPABASE_URL');
+  if (!SUPABASE_KEY) missing.push('VITE_PUBLIC_SUPABASE_PUBLISHABLE_KEY');
   return missing;
 }
 
