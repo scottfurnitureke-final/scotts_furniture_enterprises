@@ -4,11 +4,9 @@ import { useCategories, useProducts } from '@/lib/queries';
 import { resolveImageUrl } from '@/lib/images';
 import { DEFAULT_WHATSAPP } from '@/lib/config';
 import ProductCard from '@/components/product/ProductCard';
+import HeroSlideshow from '@/components/home/HeroSlideshow';
 import { SectionHeading, TrustBadges, WhatsAppFloat } from '@/components/common/Sections';
 import SocialIcons from '@/components/common/SocialIcons';
-
-const HERO_IMAGE =
-  'https://images.pexels.com/photos/39828916/pexels-photo-39828916.jpeg?auto=compress&cs=tinysrgb&w=1920';
 
 const TESTIMONIALS = [
   {
@@ -31,19 +29,18 @@ const TESTIMONIALS = [
 export default function Home() {
   const { categories } = useCategories();
   const { products: featured, loading } = useProducts({ featuredOnly: true, sort: 'featured', limit: 8 });
+  const { products: allProducts } = useProducts({ limit: 12 });
+
+  const heroPhotos = allProducts
+    .map((p) => p.image_url)
+    .filter((u): u is string => !!u)
+    .slice(0, 4);
 
   return (
     <>
       {/* Hero */}
       <section className="relative">
-        <div className="absolute inset-0">
-          <img
-            src={HERO_IMAGE}
-            alt="Modern living room sofa"
-            className="h-full w-full object-cover"
-          />
-          <div className="absolute inset-0 bg-gradient-to-r from-wood-950/90 via-wood-950/70 to-wood-950/30" />
-        </div>
+        <HeroSlideshow imageUrls={heroPhotos} />
         <div className="container-app relative flex min-h-[70vh] items-center py-20 sm:min-h-[78vh]">
           <div className="max-w-2xl">
             <h1 className="font-display text-4xl font-bold leading-tight text-cream sm:text-5xl lg:text-6xl">
