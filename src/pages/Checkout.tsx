@@ -52,6 +52,7 @@ export default function Checkout() {
       location: form.location.trim(),
       items: orderItems,
       total: subtotal + deliveryFee,
+      status: 'pending',
     });
     if (error) {
       setErrorMsg('We could not save your order, but you can still order via WhatsApp.');
