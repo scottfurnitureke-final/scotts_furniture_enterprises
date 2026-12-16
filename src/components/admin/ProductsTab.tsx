@@ -97,63 +97,112 @@ export default function ProductsTab({ products, categories, subcategories }: Pro
     window.location.reload();
   };
 
-  const uploadPhoto = (file: File, slot: number) => {
+  const uploadPhoto = async (file: File, slot: number) => {
     setSaveError(null);
     setUploadingSlot(slot);
     setUploadProgress(0);
 
-    const fd = new FormData();
-    fd.append('file', file);
-    fd.append('path', `${Date.now()}-${slugify(file.name.replace(/\.[^.]+$/, ''))}`);
-
-    const xhr = new XMLHttpRequest();
-    const url = `${(SUPABASE_URL ?? '').replace(/\/+$/, '')}/functions/v1/r2-upload`;
-    xhr.open('POST', url);
-    xhr.timeout = 60_000;
-    xhr.ontimeout = () => {
+    const ALLOWED = ['image/jpeg', 'image/png', 'image/webp'];
+    if (!ALLOWED.includes(file.type)) {
       setUploadingSlot(null);
-      setSaveError('Upload timed out after 60 seconds. Try a smaller image or check your connection.');
-    };
-    // Attach the caller's access token so the function's JWT check passes.
-    supabase.auth.getSession().then(({ data }) => {
-      const token = data.session?.access_token;
-      if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
-      xhr.send(fd);
-    });
-
-    xhr.upload.onprogress = (e) => {
-      if (e.lengthComputable) setUploadProgress(Math.round((e.loaded / e.total) * 100));
-    };
-    xhr.onload = () => {
+      setSaveError('Only JPG, PNG or WebP images are allowed.');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
       setUploadingSlot(null);
-      setUploadProgress(100);
-      try {
-        const body = JSON.parse(xhr.responseText || '{}') as { filename?: string; url?: string; error?: string };
-        if (xhr.status >= 200 && xhr.status < 300 && body.filename) {
-          setForm((f) => {
-            const photos = [...f.photos];
-            photos[slot] = body.filename!;
-            return { ...f, photos };
-          });
-        } else if (xhr.status === 401 || xhr.status === 403) {
+      setSaveError('Image is larger than 5 MB. Please choose a smaller file.');
+      return;
+    }
+
+    const endpoint = `${(SUPABASE_URL ?? '').replace(/\/+$/, '')}/functions/v1/r2-upload`;
+
+    try {
+      // Step 1: ask the upload service for a short-lived presigned PUT URL.
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData.session?.access_token;
+      if (!token) {
+        setUploadingSlot(null);
+        setSaveError('Your admin session expired. Sign in again and retry the upload.');
+        return;
+      }
+
+      const signRes = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ filename: file.name, contentType: file.type }),
+      });
+
+      if (!signRes.ok) {
+        const body = (await signRes.json().catch(() => null)) as
+          | { error?: string; missing?: string[] }
+          | null;
+        if (signRes.status === 500 && body?.missing) {
+          console.error('[r2-upload] Upload service not configured. Missing env vars:', body.missing);
+          setSaveError('Upload service not configured. The R2 credentials are missing on the server.');
+        } else if (signRes.status === 401 || signRes.status === 403) {
           setSaveError('Your admin session expired. Sign in again and retry the upload.');
         } else {
-          setSaveError(body.error || `Upload failed (${xhr.status}).`);
-          // Surface the raw server response for debugging (console only).
-          console.error(`[r2-upload] ${xhr.status} ${url}`, xhr.responseText);
+          console.error(`[r2-upload] ${signRes.status} ${endpoint}`, body);
+          setSaveError(body?.error || `Could not start the upload (${signRes.status}).`);
         }
-      } catch {
-        console.error(`[r2-upload] ${xhr.status} ${url} — unparseable response:`, xhr.responseText);
-        setSaveError(`Upload failed (${xhr.status}). Unexpected server response.`);
+        setUploadingSlot(null);
+        return;
       }
-    };
-    xhr.onerror = () => {
+
+      const sign = (await signRes.json()) as { filename: string; url: string };
+      if (!sign?.url || !sign?.filename) {
+        console.error('[r2-upload] unexpected presign response', sign);
+        setSaveError('Unexpected response from the upload service.');
+        setUploadingSlot(null);
+        return;
+      }
+
+      // Step 2: PUT the file straight to R2 with progress tracking.
+      await new Promise<void>((resolve) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('PUT', sign.url);
+        xhr.timeout = 120_000;
+        xhr.setRequestHeader('Content-Type', file.type);
+        xhr.ontimeout = () => {
+          setUploadingSlot(null);
+          setSaveError('Upload timed out. Check your connection and try again.');
+          resolve();
+        };
+        xhr.upload.onprogress = (e) => {
+          if (e.lengthComputable) setUploadProgress(Math.round((e.loaded / e.total) * 100));
+        };
+        xhr.onload = () => {
+          if (xhr.status >= 200 && xhr.status < 300) {
+            setUploadProgress(100);
+            setForm((f) => {
+              const photos = [...f.photos];
+              photos[slot] = sign.filename;
+              return { ...f, photos };
+            });
+          } else {
+            console.error(`[r2-upload] R2 PUT ${xhr.status}`, xhr.responseText);
+            setSaveError(
+              xhr.status === 403
+                ? 'R2 rejected the upload (signature or CORS). Confirm the bucket CORS policy allows PUT from this site.'
+                : `Upload failed (${xhr.status}).`,
+            );
+          }
+          setUploadingSlot(null);
+          resolve();
+        };
+        xhr.onerror = () => {
+          console.error(`[r2-upload] Network/CORS failure on PUT to R2. Confirm bucket CORS allows PUT from ${window.location.origin}.`);
+          setSaveError('Upload failed — the browser could not reach the storage service (CORS).');
+          setUploadingSlot(null);
+          resolve();
+        };
+        xhr.send(file);
+      });
+    } catch (err) {
+      console.error('[r2-upload] unexpected failure', err);
+      setSaveError(err instanceof Error ? err.message : 'Upload failed.');
       setUploadingSlot(null);
-      console.error(`[r2-upload] Network/CORS failure calling ${url}. If the browser log shows a CORS error, confirm the function is deployed and reachable.`);
-      setSaveError(
-        `Upload failed — could not reach the upload service. Check your connection; if it persists the upload service may be unavailable.`,
-      );
-    };
+    }
   };
 
   const setPhoto = (slot: number, value: string) => {

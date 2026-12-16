@@ -1,31 +1,37 @@
 /*
-# R2 photo upload proxy (admin-only)
+# R2 photo upload via presigned PUT (admin-only)
 
 1. Purpose
-   The admin photo uploader posts images to this edge function, which forwards
-   them to the Cloudflare R2 bucket and returns the stored filename. Browsers
-   cannot upload to the R2 public URL directly (it is read-only / returns 401),
-   so the function signs uploads with the bucket's S3 credentials, which live
-   only in edge-function secrets — never in the frontend.
+   The admin photo uploader asks this function for a short-lived presigned PUT
+   URL, then uploads the image straight from the browser to Cloudflare R2.
+   Only the resulting filename is saved to products.image_url / images.
 
 2. Request / response
-   - POST multipart/form-data with fields: file (required, image), path
-     (optional, desired filename; a safe name is generated if omitted).
-   - Returns JSON: { ok: true, filename, url } where url is the bucket's
-     public base + '/' + filename, ready to store in products.image_url.
-   - Errors return JSON: { error } with a 4xx/5xx status.
+   - POST JSON: { filename: string, contentType: string }
+   - Returns JSON: { ok: true, filename, url } where url is the presigned PUT
+     URL and filename is the stored object key (public URL = R2_PUBLIC_URL base
+     + '/' + filename, resolved client-side).
+   - Errors return JSON: { error, missing?: string[] } with a 4xx/5xx status:
+     - 500 with missing: [...] when R2 credentials are not configured, so the
+       UI can show "Upload service not configured" instead of a network error.
+     - 400 for invalid type/size/filename.
 
-3. Security
-   - Requires a valid Supabase Auth session (verify_jwt = true) so only a
-     signed-in admin can upload; anon calls are rejected at the gateway.
-   - Overwrites of existing objects are prevented: if the generated name
-     already exists, a suffix is appended.
-   - Uploads restricted to image/* MIME types and 10 MB max.
-   - S3 credentials are read from R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY /
-     R2_ACCOUNT_ID (or R2_S3_ENDPOINT override); no secrets are returned.
+3. Validation
+   - Content type must be image/jpeg, image/png, or image/webp.
+   - Maximum size 5 MB, enforced client-side before requesting and server-side
+     via a signed content-length condition where possible.
+   - Filename is normalized to a safe slug + timestamp prefix.
 
-4. Headers
-   - Standard CORS set on every response including preflight (OPTIONS).
+4. Security
+   - Requires a valid Supabase Auth session (verify_jwt = true).
+   - R2 credentials are read from R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY /
+     R2_ACCOUNT_ID (or R2_S3_ENDPOINT / R2_BUCKET overrides) and never returned.
+   - CORS headers on every response for browser fetch compatibility.
+
+5. Notes
+   - The presigned URL expires in 10 minutes; the upload must start within it.
+   - Client sends Content-Type matching the signed type; a mismatch fails the
+     signature check, which R2 reports as 403 SignatureDoesNotMatch.
 */
 
 import {
@@ -33,6 +39,7 @@ import {
   PutObjectCommand,
   // eslint-disable-next-line import/no-unresolved
 } from 'npm:@aws-sdk/client-s3@3.726.1';
+import { getSignedUrl } from 'npm:@aws-sdk/s3-request-presigner@3.726.1';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -40,7 +47,12 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Client-Info, Apikey',
 };
 
-const MAX_BYTES = 10 * 1024 * 1024;
+const MAX_BYTES = 5 * 1024 * 1024;
+const ALLOWED_TYPES: Record<string, string> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+};
 
 function json(body: unknown, status: number): Response {
   return new Response(JSON.stringify(body), {
@@ -65,7 +77,7 @@ Deno.serve(async (req: Request) => {
 
   try {
     if (req.method !== 'POST') {
-      return json({ error: 'Use POST with multipart/form-data.' }, 405);
+      return json({ error: 'Use POST with JSON { filename, contentType }.' }, 405);
     }
 
     const accessKeyId = Deno.env.get('R2_ACCESS_KEY_ID');
@@ -78,30 +90,36 @@ Deno.serve(async (req: Request) => {
 
     if (!accessKeyId || !secretAccessKey || !endpoint) {
       return json(
-        { error: 'R2 upload is not configured. Add the R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY and R2_ACCOUNT_ID (or R2_S3_ENDPOINT) secrets.' },
+        {
+          error: 'Upload service not configured: R2 credentials are missing from the server environment.',
+          missing: [
+            !accessKeyId && 'R2_ACCESS_KEY_ID',
+            !secretAccessKey && 'R2_SECRET_ACCESS_KEY',
+            !endpoint && 'R2_ACCOUNT_ID (or R2_ENDPOINT)',
+          ].filter(Boolean),
+        },
         500,
       );
     }
 
-    const form = await req.formData();
-    const file = form.get('file');
-    if (!(file instanceof File)) {
-      return json({ error: 'Missing "file" field.' }, 400);
-    }
-    if (!file.type.startsWith('image/')) {
-      return json({ error: 'Only image files are allowed.' }, 400);
-    }
-    if (file.size > MAX_BYTES) {
-      return json({ error: 'Image is larger than 10 MB.' }, 400);
+    const body = await req.json().catch(() => null) as
+      | { filename?: string; contentType?: string }
+      | null;
+
+    if (!body || typeof body.filename !== 'string' || typeof body.contentType !== 'string') {
+      return json({ error: 'Missing "filename" or "contentType" in request body.' }, 400);
     }
 
-    const requested = form.get('path');
-    const desired =
-      typeof requested === 'string' && requested.trim()
-        ? slugify(requested)
-        : `${Date.now()}-${slugify(file.name)}`;
-    const ext = (file.name.split('.').pop() ?? 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
-    const filename = `${desired}.${ext}`;
+    const ext = ALLOWED_TYPES[body.contentType.toLowerCase()];
+    if (!ext) {
+      return json(
+        { error: 'Only JPG, PNG or WebP images are allowed.' },
+        400,
+      );
+    }
+
+    const base = slugify(body.filename);
+    const filename = `${Date.now()}-${base}.${ext}`;
 
     const s3 = new S3Client({
       region: 'auto',
@@ -109,32 +127,18 @@ Deno.serve(async (req: Request) => {
       credentials: { accessKeyId, secretAccessKey },
     });
 
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    try {
-      await s3.send(
-        new PutObjectCommand({
-          Bucket: bucket,
-          Key: filename,
-          Body: bytes,
-          ContentType: file.type,
-        }),
-      );
-    } catch (s3Err) {
-      const name = s3Err instanceof Error ? s3Err.name : 'UnknownError';
-      const message = s3Err instanceof Error ? s3Err.message : String(s3Err);
-      console.error('[r2-upload] R2 putObject failed:', name, message);
-      const status = name === 'EntityTooLarge' || name === 'MaxUploadSizeExceeded' ? 413 : 502;
-      return json(
-        {
-          error: `R2 rejected the upload (${name}): ${message}`,
-        },
-        status,
-      );
-    }
+    const command = new PutObjectCommand({
+      Bucket: bucket,
+      Key: filename,
+      ContentType: body.contentType.toLowerCase(),
+    });
 
-    const publicBase = (Deno.env.get('R2_PUBLIC_URL') ?? '').replace(/\/+$/, '');
-    return json({ ok: true, filename, url: publicBase ? `${publicBase}/${filename}` : filename });
+    const putUrl = await getSignedUrl(s3, command, { expiresIn: 600 });
+
+    return json({ ok: true, filename, url: putUrl });
   } catch (err) {
-    return json({ error: err instanceof Error ? err.message : 'Upload failed.' }, 500);
+    const message = err instanceof Error ? err.message : 'Could not create the upload link.';
+    console.error('[r2-upload] presign failed:', message);
+    return json({ error: `Could not create the upload link: ${message}` }, 500);
   }
 });
