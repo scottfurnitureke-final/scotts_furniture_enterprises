@@ -129,7 +129,7 @@ export default function ProductsTab({ products, categories, subcategories }: Pro
       const signRes = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ filename: file.name, contentType: file.type }),
+        body: JSON.stringify({ filename: file.name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9.-]/g, ''), contentType: file.type }),
       });
 
       if (!signRes.ok) {
@@ -149,8 +149,9 @@ export default function ProductsTab({ products, categories, subcategories }: Pro
         return;
       }
 
-      const sign = (await signRes.json()) as { filename: string; url: string };
-      if (!sign?.url || !sign?.filename) {
+      const sign = (await signRes.json()) as { filename: string; uploadUrl?: string; url?: string; publicUrl?: string };
+    const uploadUrl = sign?.uploadUrl ?? sign?.url;
+      if (!uploadUrl || !sign?.filename) {
         console.error('[r2-upload] unexpected presign response', sign);
         setSaveError('Unexpected response from the upload service.');
         setUploadingSlot(null);
@@ -160,7 +161,7 @@ export default function ProductsTab({ products, categories, subcategories }: Pro
       // Step 2: PUT the file straight to R2 with progress tracking.
       await new Promise<void>((resolve) => {
         const xhr = new XMLHttpRequest();
-        xhr.open('PUT', sign.url);
+        xhr.open('PUT', uploadUrl);
         xhr.timeout = 120_000;
         xhr.setRequestHeader('Content-Type', file.type);
         xhr.ontimeout = () => {
