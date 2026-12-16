@@ -5,7 +5,17 @@ let client: ReturnType<typeof createClient> | null = null;
 
 export function getSupabase() {
   if (!client) {
-    client = createClient(SUPABASE_URL!, SUPABASE_KEY!);
+    client = createClient(SUPABASE_URL!, SUPABASE_KEY!, {
+      auth: {
+        // Persist sessions in this browser's local storage so a sign-in works
+        // identically in any browser or incognito window (default behavior,
+        // made explicit here) and survives reloads.
+        storageKey: 'sf-admin-auth',
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: true,
+      },
+    });
   }
   return client;
 }
