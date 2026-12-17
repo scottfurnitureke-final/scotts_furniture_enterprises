@@ -28,6 +28,12 @@ interface Env {
 const MAX_BYTES = 10 * 1024 * 1024;
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
+// Exactly these two emails may upload. Matched case-insensitively.
+const ADMIN_EMAILS = [
+  'director@scottfurniture.co.ke',
+  'director.admin@scottfurniture.co.uk',
+];
+
 function json(body: unknown, status: number): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -104,9 +110,24 @@ export default {
 
       const auth = request.headers.get('Authorization') ?? '';
       const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
-      const email = token ? await verifyAdmin(token, env) : null;
+      if (!token) {
+        return json({ error: 'Admin sign-in required. Sign in at /admin and try again.' }, 401);
+      }
+      if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) {
+        return json(
+          {
+            error:
+              'Upload cannot verify your sign-in because SUPABASE_URL / SUPABASE_ANON_KEY are missing on the Worker. Add both as plain-text Variables in Cloudflare (Settings > Variables) and redeploy.',
+          },
+          500,
+        );
+      }
+      const email = await verifyAdmin(token, env);
       if (!email) {
-        return json({ error: 'Admin sign-in required.' }, 401);
+        return json({ error: 'Your session is invalid or expired. Sign in at /admin and try again.' }, 401);
+      }
+      if (!ADMIN_EMAILS.includes(email.toLowerCase())) {
+        return json({ error: `${email} is not an admin. Only the two allowlisted admin emails may upload.` }, 403);
       }
 
       try {
@@ -136,7 +157,8 @@ export default {
         });
 
         const publicBase = env.R2_PUBLIC_URL.replace(/\/+$/, '');
-        return json({ ok: true, filename, publicUrl: `${publicBase}/${filename}` });
+        const publicUrl = `${publicBase}/${filename}`;
+        return json({ ok: true, filename, publicUrl });
       } catch (err) {
         console.error('[/api/upload] error:', err);
         return json({ error: err instanceof Error ? err.message : 'Upload failed.' }, 500);

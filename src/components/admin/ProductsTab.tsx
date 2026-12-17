@@ -154,9 +154,12 @@ export default function ProductsTab({ products, categories, subcategories }: Pro
           }
           if (xhr.status >= 200 && xhr.status < 300 && body?.filename) {
             setUploadProgress(100);
+            // Store the full public URL so the image renders everywhere,
+            // regardless of the app's own R2 base setting.
+            const saved = body.publicUrl ?? body.filename;
             setForm((f) => {
               const photos = [...f.photos];
-              photos[slot] = body!.filename!;
+              photos[slot] = saved;
               return { ...f, photos };
             });
           } else if (xhr.status === 401 || xhr.status === 403) {
