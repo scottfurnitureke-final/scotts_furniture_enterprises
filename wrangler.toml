@@ -7,6 +7,9 @@ directory = "dist"
 not_found_handling = "single-page-application"
 run_worker_first = ["/api/upload"]
 
+[vars]
+R2_PUBLIC_URL = "https://pub-2c3cd03399904822817868c1384e4660.r2.dev"
+
 [[r2_buckets]]
 binding = "MY_BUCKET"
 bucket_name = "scottfurnitureke-final"
