@@ -114,10 +114,10 @@ export default function ProductsTab({ products, categories, subcategories }: Pro
       return;
     }
 
-    // Single same-origin-style POST: the upload service receives the file and
-    // forwards it to R2 server-side, so the browser never calls R2 directly
-    // (no bucket CORS needed, no cross-origin "Failed to fetch").
-    const endpoint = `${(SUPABASE_URL ?? '').replace(/\/+$/, '')}/functions/v1/r2-upload`;
+    // Same-origin POST: the Worker receives the file and forwards it to R2
+    // server-side, so the browser never calls R2 directly (no bucket CORS
+    // needed, no cross-origin "Failed to fetch").
+    const endpoint = '/api/upload';
 
     try {
       const { data: sessionData } = await supabase.auth.getSession();
@@ -173,8 +173,14 @@ export default function ProductsTab({ products, categories, subcategories }: Pro
           resolve();
         };
         xhr.onerror = () => {
-          console.error(`[r2-upload] network failure calling ${endpoint}`);
-          setSaveError('Upload failed — could not reach the upload service. Check your connection and try again.');
+          const detail = `Upload failed — could not reach ${endpoint}. If the site is not running on Cloudflare with the Worker route active, uploads will not work. Check the browser console for the full error.`;
+          console.error('[r2-upload] network failure:', {
+            endpoint,
+            status: xhr.status,
+            response: xhr.responseText,
+            detail,
+          });
+          setSaveError(detail);
           setUploadingSlot(null);
           resolve();
         };
