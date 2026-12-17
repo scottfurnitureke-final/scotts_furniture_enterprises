@@ -30,29 +30,29 @@
 ## Decisions, constraints & rationale
 
 - Stack: Vite + React + TS + Tailwind; Lucide icons; `@/` alias; no extra UI/icon packages (per `.bolt/prompt`).
-- Supabase for DB + auth only — never Supabase Storage; product images on Cloudflare R2. Build outputs `index.html` at `dist/` root.
+- Supabase for DB + auth only — never Supabase Storage; product images on Cloudflare R2 (bucket `scottfurnitureke-final`). Build outputs `index.html` at `dist/` root.
 - Tables: categories, subcategories, products, orders, settings, bulk quotes. Products has `image_url` (main) + `images` array. Orders extended via additive migration. Seeded: 5 categories, 16 subcategories, 17 products.
 - RLS: anonymous read catalog, submit orders/quotes; only authenticated admins modify — verified live.
 - Pre-checkout form: required Full Name, Phone (07xx / +2547xx), Delivery Location dropdown (Nairobi CBD, Westlands, Kilimani, Kileleshwa, Lavington, Karen, Ruiru, Thika, Mombasa, Kisumu, Nakuru, Other) + exact address; Pickup (Free) / Delivery; Pay on Delivery or M-Pesa (reveals Paybill block + required M-Pesa Code pattern + Amount); optional note.
 - Submit Order: saves with status "Pending", builds WhatsApp NEW ORDER message (contact, location, payment + code, per-product lines with photo + links, total) via `wa.me` using seller number from Settings; confirmation screen follows.
 - Admin Orders tab shows M-Pesa code + amount, delivery details, customer phone, note, "Open WhatsApp to Reply" (wa.me to customer).
 - Shop: search, category/subcategory filters, price sort, price range; persisted slide-out cart.
-- Multi-photo gallery: admin form has 4 upload slots (Photo 1 = main) with upload via `r2-upload` Edge Function (progress bar), preview, replace, remove, reorder; saved to `image_url` + `images`. Hero pulls all gallery photos.
+- Multi-photo gallery: admin form has 4 upload slots (Photo 1 = main) with progress bar, preview, replace, remove, reorder; saved to `image_url` + `images`. Hero pulls all gallery photos.
+- R2 upload — RESOLVED: direct browser-to-R2 upload failed ("Failed to fetch", cross-origin). Fix deployed: upload service (same host as app) receives the file in one request and forwards to R2 server-side; browser never talks to Cloudflare. No bucket CORS or Cloudflare variable/binding changes needed. Response returns filename + public URL; only filename stored on product. Form now surfaces the service's real error messages. All six R2 credentials stored as Bolt Secrets (never in `.env` or frontend code) — confirmed present.
 - Env: app reads `VITE_PUBLIC_SUPABASE_URL` / `VITE_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (plus older `VITE_SUPABASE_*` variants); missing envs show config error on `/admin`. Platform has previously reverted `.env` names — recheck if auth/data fails.
-- All six R2 credentials stored as Bolt Secrets (never in `.env` or frontend code). Direct browser-to-R2 upload rejected (tested); `r2-upload` Edge Function (admin sign-in required) is the solution; 60s timeout; expired sessions prompt re-login. Bucket CORS for PUT not needed.
-- Admin access via email allowlist (no admins/roles table — same rights automatic for allowlisted emails); allowlisted sign-in gets immediate access; admin profile auto-created. When recreating auth users directly, `identities.provider_id` must equal user id, not `'email'`.
-- Second admin added: scottfurnitureke@gmail.com (password set via Supabase Auth only, never hardcoded; credentials omitted from memory). No changes to existing admin or site rebuild.
-- Discovery (unresolved): the Supabase auth data appears to have been reset — no auth users existed before adding the second admin; the director@scottfurniture.co.ke account is currently missing and needs recreation (needs a new password or "Forgot Password" flow).
+- Admin access via email allowlist (no admins/roles table — same rights automatic for allowlisted emails); admin profile auto-created. When recreating auth users directly, `identities.provider_id` must equal user id, not `'email'`.
+- Second admin added: scottfurnitureke@gmail.com (password set via Supabase Auth only; credentials omitted from memory). No changes to existing admin or site rebuild.
+- Discovery (unresolved): Supabase auth data appears to have been reset — director@scottfurniture.co.ke account is currently missing and needs recreation (needs a new password or "Forgot Password" flow).
 - Do NOT use stock/Pexels URLs for uploaded products.
 - User instruction: UPDATE in place, do NOT rebuild.
 
 ## Open questions & assumptions
 
-- User asked to verify both admin logins; assistant could not test the login UI — user must test `/admin` with the new admin credentials; director login will likely fail until that account is recreated.
+- R2 upload fix deployed but not yet tested by user: upload a photo via admin form, save, refresh, confirm photo appears in admin list / shop card / product page. If it fails, the form now shows the specific cause.
 - Recreate director@scottfurniture.co.ke auth account (needs password from user or password reset) and re-verify allowlist migration is applied.
+- User must test both `/admin` logins; director login will likely fail until that account is recreated.
 - Pre-checkout flow not yet visually verified end to end: validation, order save, WhatsApp message content, confirmation screen, admin order display + reply button.
 - Multi-photo gallery tested on "Nairobi 3-Seater Fabric Sofa" but not visually verified (carousel, thumbnails, auto-advance, zoom, hover cycling).
-- Confirm R2 photo upload works end to end.
 - Real product photography to replace stock images.
 - Swap contact email to director@scottfurniture.co.ke once that domain can receive mail.
 - GitHub repo connection intended but not wired.

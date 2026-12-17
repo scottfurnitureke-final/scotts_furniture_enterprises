@@ -1,37 +1,38 @@
 /*
-# R2 photo upload via presigned PUT (admin-only)
+# R2 photo upload (admin-only, server-side PUT)
 
 1. Purpose
-   The admin photo uploader asks this function for a short-lived presigned PUT
-   URL, then uploads the image straight from the browser to Cloudflare R2.
-   Only the resulting filename is saved to products.image_url / images.
+   The admin photo uploader POSTs the image here as multipart/form-data.
+   This function uploads it to Cloudflare R2 from the server side and returns
+   the stored filename + public URL. The browser never talks to R2 directly,
+   so no bucket CORS configuration is needed and no cross-origin request
+   can fail with "Failed to fetch".
 
 2. Request / response
-   - POST JSON: { filename: string, contentType: string }
-   - Returns JSON: { ok: true, filename, url } where url is the presigned PUT
-     URL and filename is the stored object key (public URL = R2_PUBLIC_URL base
-     + '/' + filename, resolved client-side).
-   - Errors return JSON: { error, missing?: string[] } with a 4xx/5xx status:
-     - 500 with missing: [...] when R2 credentials are not configured, so the
-       UI can show "Upload service not configured" instead of a network error.
-     - 400 for invalid type/size/filename.
+   - POST multipart/form-data with fields:
+       file: File (image) — required
+       path: string — optional filename hint; a safe slug + timestamp is used
+   - Success 200 JSON: { ok: true, filename, publicUrl }
+     publicUrl = R2_PUBLIC_URL base + '/' + filename.
+   - Errors return JSON { error, missing? } with a 4xx/5xx status:
+       - 500 with missing: [...] when R2 credentials are not configured.
+       - 400 for invalid type/size/missing file.
+       - 502 with the real R2/S3 error name + message when R2 rejects the
+         upload (e.g. NoSuchBucket, AccessDenied, SignatureDoesNotMatch).
 
 3. Validation
    - Content type must be image/jpeg, image/png, or image/webp.
-   - Maximum size 5 MB, enforced client-side before requesting and server-side
-     via a signed content-length condition where possible.
-   - Filename is normalized to a safe slug + timestamp prefix.
+   - Maximum size 5 MB.
 
 4. Security
-   - Requires a valid Supabase Auth session (verify_jwt = true).
+   - Requires a valid Supabase Auth session (verify_jwt = true), so only a
+     signed-in admin can upload.
    - R2 credentials are read from R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY /
-     R2_ACCOUNT_ID (or R2_S3_ENDPOINT / R2_BUCKET overrides) and never returned.
+     R2_ACCOUNT_ID / R2_BUCKET and are never returned to the client.
    - CORS headers on every response for browser fetch compatibility.
 
 5. Notes
-   - The presigned URL expires in 10 minutes; the upload must start within it.
-   - Client sends Content-Type matching the signed type; a mismatch fails the
-     signature check, which R2 reports as 403 SignatureDoesNotMatch.
+   - Bucket defaults to 'scottfurnitureke-final'; override with R2_BUCKET.
 */
 
 import {
@@ -39,7 +40,6 @@ import {
   PutObjectCommand,
   // eslint-disable-next-line import/no-unresolved
 } from 'npm:@aws-sdk/client-s3@3.726.1';
-import { getSignedUrl } from 'npm:@aws-sdk/s3-request-presigner@3.726.1';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -77,7 +77,7 @@ Deno.serve(async (req: Request) => {
 
   try {
     if (req.method !== 'POST') {
-      return json({ error: 'Use POST with JSON { filename, contentType }.' }, 405);
+      return json({ error: 'Use POST with multipart/form-data containing a "file" field.' }, 405);
     }
 
     const accessKeyId = Deno.env.get('R2_ACCESS_KEY_ID');
@@ -86,39 +86,42 @@ Deno.serve(async (req: Request) => {
       ?? (Deno.env.get('R2_ACCOUNT_ID')
         ? `https://${Deno.env.get('R2_ACCOUNT_ID')}.r2.cloudflarestorage.com`
         : null);
-    const bucket = Deno.env.get('R2_BUCKET') ?? 'scottsfurniture';
+    const bucket = Deno.env.get('R2_BUCKET') ?? 'scottfurnitureke-final';
+    const publicBase = (Deno.env.get('R2_PUBLIC_URL') ?? '').replace(/\/+$/, '');
 
-    if (!accessKeyId || !secretAccessKey || !endpoint) {
+    if (!accessKeyId || !secretAccessKey || !endpoint || !publicBase) {
       return json(
         {
-          error: 'Upload service not configured: R2 credentials are missing from the server environment.',
+          error: 'Upload service not configured: R2 settings are missing from the server environment.',
           missing: [
             !accessKeyId && 'R2_ACCESS_KEY_ID',
             !secretAccessKey && 'R2_SECRET_ACCESS_KEY',
             !endpoint && 'R2_ACCOUNT_ID (or R2_ENDPOINT)',
+            !publicBase && 'R2_PUBLIC_URL',
           ].filter(Boolean),
         },
         500,
       );
     }
 
-    const body = await req.json().catch(() => null) as
-      | { filename?: string; contentType?: string }
-      | null;
-
-    if (!body || typeof body.filename !== 'string' || typeof body.contentType !== 'string') {
-      return json({ error: 'Missing "filename" or "contentType" in request body.' }, 400);
+    const form = await req.formData().catch(() => null);
+    const file = form?.get('file');
+    if (!form || !(file instanceof File)) {
+      return json({ error: 'Missing "file" in the upload. Please choose a photo and try again.' }, 400);
     }
 
-    const ext = ALLOWED_TYPES[body.contentType.toLowerCase()];
+    const ext = ALLOWED_TYPES[file.type.toLowerCase()];
     if (!ext) {
-      return json(
-        { error: 'Only JPG, PNG or WebP images are allowed.' },
-        400,
-      );
+      return json({ error: 'Only JPG, PNG or WebP images are allowed.' }, 400);
+    }
+    if (file.size > MAX_BYTES) {
+      return json({ error: 'Image is larger than 5 MB. Please choose a smaller file.' }, 400);
     }
 
-    const base = slugify(body.filename);
+    const hint = form.get('path');
+    const base = slugify(
+      (typeof hint === 'string' && hint.trim() ? hint : file.name) || 'photo',
+    );
     const filename = `${Date.now()}-${base}.${ext}`;
 
     const s3 = new S3Client({
@@ -127,18 +130,36 @@ Deno.serve(async (req: Request) => {
       credentials: { accessKeyId, secretAccessKey },
     });
 
-    const command = new PutObjectCommand({
-      Bucket: bucket,
-      Key: filename,
-      ContentType: body.contentType.toLowerCase(),
-    });
+    const bytes = new Uint8Array(await file.arrayBuffer());
 
-    const putUrl = await getSignedUrl(s3, command, { expiresIn: 600 });
+    try {
+      await s3.send(
+        new PutObjectCommand({
+          Bucket: bucket,
+          Key: filename,
+          Body: bytes,
+          ContentType: file.type.toLowerCase(),
+          ContentLength: bytes.byteLength,
+        }),
+      );
+    } catch (err) {
+      // Surface the REAL R2 error so the admin sees the cause, not a generic failure.
+      const name = err instanceof Error ? err.name : 'UnknownError';
+      const message = err instanceof Error ? err.message : 'R2 rejected the upload.';
+      console.error('[r2-upload] R2 upload failed:', name, message);
+      const friendly =
+        name === 'NoSuchBucket'
+          ? `The R2 bucket "${bucket}" does not exist. Check the bucket name and the R2_BUCKET setting.`
+          : name === 'AccessDenied' || name === 'SignatureDoesNotMatch'
+            ? 'R2 rejected the credentials (AccessDenied / SignatureDoesNotMatch). Check the R2 access key and secret.'
+            : `R2 upload failed: ${name} — ${message}`;
+      return json({ error: friendly, r2Error: name }, 502);
+    }
 
-    return json({ ok: true, filename, url: putUrl });
+    return json({ ok: true, filename, publicUrl: `${publicBase}/${filename}` });
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Could not create the upload link.';
-    console.error('[r2-upload] presign failed:', message);
-    return json({ error: `Could not create the upload link: ${message}` }, 500);
+    const message = err instanceof Error ? err.message : 'Upload failed unexpectedly.';
+    console.error('[r2-upload] unexpected failure:', message);
+    return json({ error: `Upload failed: ${message}` }, 500);
   }
 });

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Plus, Pencil, Trash2, Upload, Loader2, ChevronLeft, ChevronRight } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
-import { formatKES, slugify, stripToFilename } from '@/lib/format';
+import { formatKES, slugify } from '@/lib/format';
 import { SUPABASE_URL, R2_PUBLIC_URL } from '@/lib/config';
 import { resolveImageUrl } from '@/lib/images';
 import type { Category, Product, Subcategory } from '@/lib/types';
@@ -114,10 +114,12 @@ export default function ProductsTab({ products, categories, subcategories }: Pro
       return;
     }
 
+    // Single same-origin-style POST: the upload service receives the file and
+    // forwards it to R2 server-side, so the browser never calls R2 directly
+    // (no bucket CORS needed, no cross-origin "Failed to fetch").
     const endpoint = `${(SUPABASE_URL ?? '').replace(/\/+$/, '')}/functions/v1/r2-upload`;
 
     try {
-      // Step 1: ask the upload service for a short-lived presigned PUT URL.
       const { data: sessionData } = await supabase.auth.getSession();
       const token = sessionData.session?.access_token;
       if (!token) {
@@ -126,78 +128,57 @@ export default function ProductsTab({ products, categories, subcategories }: Pro
         return;
       }
 
-      const signRes = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ filename: file.name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9.-]/g, ''), contentType: file.type }),
-      });
-
-      if (!signRes.ok) {
-        const body = (await signRes.json().catch(() => null)) as
-          | { error?: string; missing?: string[] }
-          | null;
-        if (signRes.status === 500 && body?.missing) {
-          console.error('[r2-upload] Upload service not configured. Missing env vars:', body.missing);
-          setSaveError('Upload service not configured. The R2 credentials are missing on the server.');
-        } else if (signRes.status === 401 || signRes.status === 403) {
-          setSaveError('Your admin session expired. Sign in again and retry the upload.');
-        } else {
-          console.error(`[r2-upload] ${signRes.status} ${endpoint}`, body);
-          setSaveError(body?.error || `Could not start the upload (${signRes.status}).`);
-        }
-        setUploadingSlot(null);
-        return;
-      }
-
-      const sign = (await signRes.json()) as { filename: string; uploadUrl?: string; url?: string; publicUrl?: string };
-    const uploadUrl = sign?.uploadUrl ?? sign?.url;
-      if (!uploadUrl || !sign?.filename) {
-        console.error('[r2-upload] unexpected presign response', sign);
-        setSaveError('Unexpected response from the upload service.');
-        setUploadingSlot(null);
-        return;
-      }
-
-      // Step 2: PUT the file straight to R2 with progress tracking.
       await new Promise<void>((resolve) => {
+        const fd = new FormData();
+        fd.append('file', file);
+        fd.append('path', file.name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9.-]/g, ''));
+
         const xhr = new XMLHttpRequest();
-        xhr.open('PUT', uploadUrl);
+        xhr.open('POST', endpoint);
         xhr.timeout = 120_000;
-        xhr.setRequestHeader('Content-Type', file.type);
+        xhr.setRequestHeader('Authorization', `Bearer ${token}`);
         xhr.ontimeout = () => {
+          setSaveError('Upload timed out after 120 seconds. Try a smaller image or check your connection.');
           setUploadingSlot(null);
-          setSaveError('Upload timed out. Check your connection and try again.');
           resolve();
         };
         xhr.upload.onprogress = (e) => {
           if (e.lengthComputable) setUploadProgress(Math.round((e.loaded / e.total) * 100));
         };
         xhr.onload = () => {
-          if (xhr.status >= 200 && xhr.status < 300) {
+          let body: { filename?: string; publicUrl?: string; error?: string; missing?: string[] } | null = null;
+          try {
+            body = JSON.parse(xhr.responseText || '{}');
+          } catch {
+            body = null;
+          }
+          if (xhr.status >= 200 && xhr.status < 300 && body?.filename) {
             setUploadProgress(100);
             setForm((f) => {
               const photos = [...f.photos];
-              photos[slot] = sign.filename;
+              photos[slot] = body!.filename!;
               return { ...f, photos };
             });
+          } else if (xhr.status === 401 || xhr.status === 403) {
+            setSaveError('Your admin session expired. Sign in again and retry the upload.');
+          } else if (xhr.status === 500 && body?.missing) {
+            console.error('[r2-upload] Upload service not configured. Missing env vars:', body.missing);
+            setSaveError('Upload service not configured. The R2 settings are missing on the server.');
           } else {
-            console.error(`[r2-upload] R2 PUT ${xhr.status}`, xhr.responseText);
-            setSaveError(
-              xhr.status === 403
-                ? 'R2 rejected the upload (signature or CORS). Confirm the bucket CORS policy allows PUT from this site.'
-                : `Upload failed (${xhr.status}).`,
-            );
+            // Show the REAL error returned by the upload service.
+            console.error(`[r2-upload] ${xhr.status} ${endpoint}`, xhr.responseText);
+            setSaveError(body?.error || `Upload failed (${xhr.status}).`);
           }
           setUploadingSlot(null);
           resolve();
         };
         xhr.onerror = () => {
-          console.error(`[r2-upload] Network/CORS failure on PUT to R2. Confirm bucket CORS allows PUT from ${window.location.origin}.`);
-          setSaveError('Upload failed — the browser could not reach the storage service (CORS).');
+          console.error(`[r2-upload] network failure calling ${endpoint}`);
+          setSaveError('Upload failed — could not reach the upload service. Check your connection and try again.');
           setUploadingSlot(null);
           resolve();
         };
-        xhr.send(file);
+        xhr.send(fd);
       });
     } catch (err) {
       console.error('[r2-upload] unexpected failure', err);
