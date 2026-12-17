@@ -10,7 +10,7 @@ run_worker_first = ["/api/upload"]
 [vars]
 R2_PUBLIC_URL = "https://pub-2c3cd03399904822817868c1384e4660.r2.dev"
 VITE_PUBLIC_SUPABASE_URL = "https://ohvohuhccachbmaoskgo.supabase.co"
-
+VITE_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_9Zb-fLKR0_YOkPAiO_EpoQ_qgSDPKN1"
 [[r2_buckets]]
 binding = "MY_BUCKET"
 bucket_name = "scottfurnitureke-final"
