@@ -11,10 +11,10 @@ run_worker_first = ["/api/upload"]
 R2_ACCOUNT_ID = "8e79aa3148e3955853e860c101fdcbfd"
 R2_BUCKET = "scottfurnitureke-final"
 R2_ENDPOINT = "https://cloudflarestorage.com"
-R2_PUBLIC_URL = "https://r2.dev"
-SUPABASE_URL = "https://supabase.co"
+R2_PUBLIC_URL = "https://pub-2c3cd03399904822817868c1384e4660.r2.dev"
+SUPABASE_URL = "https://ohvohuhccachbmaoskgo.supabase.co"
 SUPABASE_ANON_KEY = "sb_publishable_9Zb-fLKR0_YOkPAiO_EpoQ_qgSDPKN1"
-VITE_PUBLIC_SUPABASE_URL = "https://supabase.co"
+VITE_PUBLIC_SUPABASE_URL = "https://ohvohuhccachbmaoskgo.supabase.co"
 VITE_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_9Zb-fLKR0_YOkPAiO_EpoQ_qgSDPKN1"
 
 [[r2_buckets]]
