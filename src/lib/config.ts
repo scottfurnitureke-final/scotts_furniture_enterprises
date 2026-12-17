@@ -13,6 +13,7 @@ export const R2_PUBLIC_URL = (import.meta.env.VITE_R2_PUBLIC_URL as string | und
 export const ADMIN_EMAILS = [
   'director@scottfurniture.co.ke',
   'director.admin@scottfurniture.co.uk',
+  'scottfurnitureke@gmail.com',
 ];
 
 export const STORE_NAME = 'Scott Furniture Enterprises';
