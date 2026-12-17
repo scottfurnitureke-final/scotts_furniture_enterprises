@@ -28,10 +28,11 @@ interface Env {
 const MAX_BYTES = 10 * 1024 * 1024;
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
-// Exactly these two emails may upload. Matched case-insensitively.
+// Exactly these admin emails may upload. Matched case-insensitively.
 const ADMIN_EMAILS = [
   'director@scottfurniture.co.ke',
   'director.admin@scottfurniture.co.uk',
+  'scottfurnitureke@gmail.com',
 ];
 
 function json(body: unknown, status: number): Response {
@@ -127,7 +128,7 @@ export default {
         return json({ error: 'Your session is invalid or expired. Sign in at /admin and try again.' }, 401);
       }
       if (!ADMIN_EMAILS.includes(email.toLowerCase())) {
-        return json({ error: `${email} is not an admin. Only the two allowlisted admin emails may upload.` }, 403);
+        return json({ error: `${email} is not an admin. Only the allowlisted admin emails may upload.` }, 403);
       }
 
       try {
