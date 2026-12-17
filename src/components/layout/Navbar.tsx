@@ -13,6 +13,7 @@ const NAV_LINKS = [
   { to: '/shop/dining', label: 'Dining' },
   { to: '/shop/office', label: 'Office' },
   { to: '/shop/outdoor', label: 'Outdoor' },
+  { to: '/shop/kids-nursery', label: 'Kids' },
   { to: '/about', label: 'About' },
   { to: '/contact', label: 'Contact' },
 ];

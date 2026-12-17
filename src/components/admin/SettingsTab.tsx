@@ -22,6 +22,15 @@ export default function SettingsTab() {
     const { error: err } = await supabase
       .from('site_settings')
       .update({
+        site_name: form.site_name.trim(),
+        hero_title: form.hero_title.trim(),
+        hero_subtitle: form.hero_subtitle.trim(),
+        hero_banner_url: form.hero_banner_url.trim(),
+        phone: form.phone.trim(),
+        location_address: form.location_address.trim(),
+        facebook_url: form.facebook_url.trim(),
+        instagram_url: form.instagram_url.trim(),
+        tiktok_url: form.tiktok_url.trim(),
         whatsapp_number: form.whatsapp_number.replace(/\D/g, ''),
         mpesa_paybill: form.mpesa_paybill.trim(),
         mpesa_account: form.mpesa_account.trim(),
@@ -56,8 +65,48 @@ export default function SettingsTab() {
       </p>
       <div className="mt-4 space-y-4">
         <div>
-          <label className="label" htmlFor="s-wa">WhatsApp Number (digits with country code)</label>
-          <input id="s-wa" className="input" value={form.whatsapp_number} onChange={(e) => setForm({ ...form, whatsapp_number: e.target.value })} required />
+          <label className="label" htmlFor="s-name">Site Name</label>
+          <input id="s-name" className="input" value={form.site_name} onChange={(e) => setForm({ ...form, site_name: e.target.value })} required />
+        </div>
+        <div>
+          <label className="label" htmlFor="s-hero-title">Hero Title</label>
+          <input id="s-hero-title" className="input" value={form.hero_title} onChange={(e) => setForm({ ...form, hero_title: e.target.value })} />
+        </div>
+        <div>
+          <label className="label" htmlFor="s-hero-sub">Hero Subtitle</label>
+          <textarea id="s-hero-sub" className="input min-h-16" value={form.hero_subtitle} onChange={(e) => setForm({ ...form, hero_subtitle: e.target.value })} />
+        </div>
+        <div>
+          <label className="label" htmlFor="s-hero-img">Hero Banner URL (image shown behind the hero)</label>
+          <input id="s-hero-img" className="input" value={form.hero_banner_url} onChange={(e) => setForm({ ...form, hero_banner_url: e.target.value })} />
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label className="label" htmlFor="s-phone">Phone</label>
+            <input id="s-phone" className="input" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+          </div>
+          <div>
+            <label className="label" htmlFor="s-wa">WhatsApp Number (digits with country code)</label>
+            <input id="s-wa" className="input" value={form.whatsapp_number} onChange={(e) => setForm({ ...form, whatsapp_number: e.target.value })} required />
+          </div>
+        </div>
+        <div>
+          <label className="label" htmlFor="s-addr">Location / Address</label>
+          <input id="s-addr" className="input" value={form.location_address} onChange={(e) => setForm({ ...form, location_address: e.target.value })} />
+        </div>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <div>
+            <label className="label" htmlFor="s-fb">Facebook URL</label>
+            <input id="s-fb" className="input" value={form.facebook_url} onChange={(e) => setForm({ ...form, facebook_url: e.target.value })} />
+          </div>
+          <div>
+            <label className="label" htmlFor="s-ig">Instagram URL</label>
+            <input id="s-ig" className="input" value={form.instagram_url} onChange={(e) => setForm({ ...form, instagram_url: e.target.value })} />
+          </div>
+          <div>
+            <label className="label" htmlFor="s-tt">TikTok URL</label>
+            <input id="s-tt" className="input" value={form.tiktok_url} onChange={(e) => setForm({ ...form, tiktok_url: e.target.value })} />
+          </div>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
