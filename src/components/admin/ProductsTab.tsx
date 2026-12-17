@@ -146,7 +146,7 @@ export default function ProductsTab({ products, categories, subcategories }: Pro
           if (e.lengthComputable) setUploadProgress(Math.round((e.loaded / e.total) * 100));
         };
         xhr.onload = () => {
-          let body: { filename?: string; publicUrl?: string; error?: string; missing?: string[] } | null = null;
+          let body: { filename?: string; publicUrl?: string; error?: string } | null = null;
           try {
             body = JSON.parse(xhr.responseText || '{}');
           } catch {
@@ -160,12 +160,9 @@ export default function ProductsTab({ products, categories, subcategories }: Pro
               return { ...f, photos };
             });
           } else if (xhr.status === 401 || xhr.status === 403) {
-            setSaveError('Your admin session expired. Sign in again and retry the upload.');
-          } else if (xhr.status === 500 && body?.missing) {
-            console.error('[r2-upload] Upload service not configured. Missing env vars:', body.missing);
-            setSaveError('Upload service not configured. The R2 settings are missing on the server.');
+            setSaveError(body?.error || 'Your admin session expired. Sign in again and retry the upload.');
           } else {
-            // Show the REAL error returned by the upload service.
+            // Show the REAL error returned by the backend, never a generic one.
             console.error(`[r2-upload] ${xhr.status} ${endpoint}`, xhr.responseText);
             setSaveError(body?.error || `Upload failed (${xhr.status}).`);
           }
