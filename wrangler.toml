@@ -16,6 +16,7 @@ R2_PUBLIC_URL = "https://pub-2c3cd03399904822817868c1384e4660.r2.dev"
 R2_SECRET_ACCESS_KEY = "60a4cedec3924ae2f03bf3055db9db1379df17a39a4eef987a93f6c3364cb369"
 VITE_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_9Zb-fLKR0_YOkPAiO_EpoQ_qgSDPKN1"
 VITE_PUBLIC_SUPABASE_URL = "https://ohvohuhccachbmaoskgo.supabase.co"
+name = 'scotts-furniture-enterprises'
 [[r2_buckets]]
 binding = "MY_BUCKET"
 bucket_name = "scottfurnitureke-final"
