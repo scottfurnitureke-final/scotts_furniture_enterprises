@@ -397,6 +397,7 @@ export default function Checkout() {
                     src={resolveImageUrl(product.image_url)}
                     alt={product.name}
                     loading="lazy"
+                    decoding="async"
                     className="h-16 w-16 rounded-lg object-cover"
                   />
                   <div className="flex-1">

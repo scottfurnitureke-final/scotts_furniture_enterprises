@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Upload } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useSettings } from '@/lib/settings';
+import { compressImage } from '@/lib/compress';
 
 export default function SettingsTab() {
   const { settings, loading } = useSettings();
@@ -9,6 +10,7 @@ export default function SettingsTab() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [bannerStatus, setBannerStatus] = useState<string | null>(null);
 
   useEffect(() => {
     setForm(settings);
@@ -48,6 +50,35 @@ export default function SettingsTab() {
     window.location.reload();
   };
 
+  const uploadBanner = async (file: File) => {
+    setBannerStatus('Optimizing & uploading…');
+    setError(null);
+    try {
+      const compressed = await compressImage(file);
+      const fd = new FormData();
+      fd.append('file', compressed);
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData.session?.access_token;
+      const res = await fetch('/api/upload', {
+        method: 'POST',
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        body: fd,
+      });
+      const body = (await res.json().catch(() => null)) as { publicUrl?: string; url?: string; error?: string } | null;
+      const url = body?.publicUrl ?? body?.url;
+      if (!res.ok || !url) {
+        setBannerStatus(null);
+        setError(body?.error || `Banner upload failed (${res.status}).`);
+        return;
+      }
+      setForm((f) => ({ ...f, hero_banner_url: url }));
+      setBannerStatus('Banner uploaded — remember to Save Settings.');
+    } catch {
+      setBannerStatus(null);
+      setError('Banner upload failed — could not reach the upload service.');
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex justify-center py-12">
@@ -79,6 +110,20 @@ export default function SettingsTab() {
         <div>
           <label className="label" htmlFor="s-hero-img">Hero Banner URL (image shown behind the hero)</label>
           <input id="s-hero-img" className="input" value={form.hero_banner_url} onChange={(e) => setForm({ ...form, hero_banner_url: e.target.value })} />
+          <label className="mt-2 inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-wood-900/15 px-3 py-1.5 text-xs font-semibold text-wood-900/70 hover:bg-cream-dark">
+            <Upload size={13} /> Upload banner image
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) void uploadBanner(f);
+                e.target.value = '';
+              }}
+            />
+          </label>
+          {bannerStatus && <p className="mt-1 text-xs text-wood-900/60">{bannerStatus}</p>}
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
