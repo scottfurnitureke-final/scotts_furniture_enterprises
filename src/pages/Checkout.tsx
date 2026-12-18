@@ -150,7 +150,10 @@ export default function Checkout() {
 
     const { error } = await supabase.from('orders').insert(payload);
     if (error) {
-      setErrors({ form: 'We could not save your order, but you can still order via WhatsApp. Please try again.' });
+      console.error('[checkout] order insert failed:', error.message, error.details, error.hint);
+      setErrors({
+        form: `We could not save your order (${error.message}). You can still order via WhatsApp.`,
+      });
       setSubmitting(false);
       return;
     }
