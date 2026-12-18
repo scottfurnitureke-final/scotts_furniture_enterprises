@@ -13,6 +13,7 @@ const QUICK_LINKS = [
   { to: '/shop/outdoor', label: 'Outdoor' },
   { to: '/about', label: 'About' },
   { to: '/contact', label: 'Contact' },
+  { to: '/guides', label: 'Buying Guides' },
 ];
 
 export default function Footer() {

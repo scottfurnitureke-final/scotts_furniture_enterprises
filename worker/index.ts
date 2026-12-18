@@ -144,6 +144,12 @@ interface SitemapCategory {
   description: string | null;
 }
 
+interface SitemapGuide {
+  title: string;
+  slug: string;
+  excerpt: string | null;
+}
+
 async function supabaseFetch<T>(
   env: Env,
   table: string,
@@ -220,11 +226,24 @@ async function handleSitemap(env: Env): Promise<Response> {
     'created_at.desc',
     1000,
   );
+  const guides = await supabaseFetch<SitemapGuide>(
+    env,
+    'guides',
+    'title,slug,excerpt&published=eq.true',
+    'created_at.desc',
+    100,
+  );
 
   const urls: string[] = [
     `  <url><loc>${SITE_URL}/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>`,
     `  <url><loc>${SITE_URL}/shop</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>`,
+    `  <url><loc>${SITE_URL}/guides</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>`,
   ];
+  for (const g of guides) {
+    urls.push(
+      `  <url><loc>${SITE_URL}/guides/${xmlEscape(g.slug)}</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>`,
+    );
+  }
   for (const c of categories) {
     urls.push(
       `  <url><loc>${SITE_URL}/shop/${xmlEscape(c.slug)}</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>`,
@@ -259,6 +278,13 @@ async function handleLlmsTxt(env: Env): Promise<Response> {
     'name,slug,price,description,stock',
     'created_at.desc',
     1000,
+  );
+  const guides = await supabaseFetch<SitemapGuide>(
+    env,
+    'guides',
+    'title,slug,excerpt&published=eq.true',
+    'created_at.desc',
+    100,
   );
 
   const categoryLines = categories.length

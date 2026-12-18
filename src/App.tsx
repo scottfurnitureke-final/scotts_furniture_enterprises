@@ -11,8 +11,10 @@ import Home from '@/pages/Home';
 import Shop from '@/pages/Shop';
 import About from '@/pages/About';
 import Contact from '@/pages/Contact';
+import Guides from '@/pages/Guides';
 
 const ProductDetail = lazy(() => import('@/pages/ProductDetail'));
+const GuideDetail = lazy(() => import('@/pages/GuideDetail'));
 const Checkout = lazy(() => import('@/pages/Checkout'));
 const Admin = lazy(() => import('@/pages/Admin'));
 
@@ -68,6 +70,8 @@ export default function App() {
                 <Route path="/checkout" element={<Checkout />} />
                 <Route path="/about" element={<About />} />
                 <Route path="/contact" element={<Contact />} />
+                <Route path="/guides" element={<Guides />} />
+                <Route path="/guides/:slug" element={<GuideDetail />} />
                 <Route path="/admin" element={<Admin />} />
                 <Route path="/reset-password" element={<ResetPassword />} />
                 <Route
