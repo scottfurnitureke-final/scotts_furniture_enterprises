@@ -5,6 +5,13 @@ Cloudflare Worker for Scott Furniture:
   verifies the caller's Supabase admin session, uploads the object to the
   R2 binding env.MY_BUCKET and returns { filename, publicUrl } where
   publicUrl = env.R2_PUBLIC_URL + '/' + filename.
+- GET /img/:filename: serves an uploaded product photo from the R2 binding so
+  WhatsApp/social preview images (and photo links in WhatsApp messages) resolve
+  on the site's own domain.
+- GET /product/:slug: when the request comes from a link crawler (WhatsApp,
+  facebookexternalhit, Twitterbot), fetches the product from Supabase and
+  injects og:title / og:description / og:image meta tags into the HTML so chats
+  show the exact furniture photo and price as the link preview.
 - GET /api/debug: reports whether the binding and variable are present
   (booleans only, never values).
 
@@ -18,6 +25,7 @@ R2 or Supabase directly — so no bucket CORS is required.
 interface Env {
   MY_BUCKET: {
     put: (key: string, value: ArrayBuffer, opts?: { httpMetadata?: { contentType?: string } }) => Promise<unknown>;
+    get: (key: string) => Promise<{ body: ReadableStream; httpMetadata?: { contentType?: string } } | null>;
   };
   ASSETS: { fetch: (request: Request) => Promise<Response> };
   R2_PUBLIC_URL?: string;
@@ -48,6 +56,62 @@ function slugify(s: string): string {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 80) || 'photo';
+}
+
+const CRAWLER_UA = /WhatsApp|facebookexternalhit|Twitterbot|LinkedInBot|Slackbot/i;
+
+function escapeHtml(s: string): string {
+  return s
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+interface ProductMeta {
+  name: string;
+  price: number | null;
+  description: string | null;
+  image_url: string | null;
+}
+
+async function fetchProductMeta(slug: string, env: Env): Promise<ProductMeta | null> {
+  if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) return null;
+  try {
+    const restUrl =
+      `${env.SUPABASE_URL}/rest/v1/products?slug=eq.${encodeURIComponent(slug)}` +
+      `&select=name,price,description,image_url&limit=1`;
+    const res = await fetch(restUrl, {
+      headers: { apikey: env.SUPABASE_ANON_KEY, Authorization: `Bearer ${env.SUPABASE_ANON_KEY}` },
+    });
+    if (!res.ok) return null;
+    const rows = (await res.json()) as ProductMeta[];
+    return rows[0] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function buildOgTags(meta: ProductMeta, imageUrl: string): string {
+  const desc = meta.description
+    ? `${meta.description.slice(0, 160)}`
+    : 'Quality furniture delivered across Kenya. Order on WhatsApp or pay via M-PESA.';
+  return [
+    `<meta property="og:type" content="product" />`,
+    `<meta property="og:title" content="${escapeHtml(meta.name)}" />`,
+    `<meta property="og:description" content="${escapeHtml(desc)}" />`,
+    `<meta property="og:image" content="${escapeHtml(imageUrl)}" />`,
+    `<meta property="og:url" content="https://scottsfurniture.co.ke" />`,
+    `<meta name="twitter:card" content="summary_large_image" />`,
+    `<meta name="twitter:title" content="${escapeHtml(meta.name)}" />`,
+    `<meta name="twitter:description" content="${escapeHtml(desc)}" />`,
+    `<meta name="twitter:image" content="${escapeHtml(imageUrl)}" />`,
+  ].join('\n    ');
+}
+
+function injectHead(html: string, tags: string): string {
+  if (html.includes('</head>')) return html.replace('</head>', `    ${tags}\n  </head>`);
+  return html;
 }
 
 async function verifyAdmin(token: string, env: Env): Promise<string | null> {
@@ -163,6 +227,46 @@ export default {
       } catch (err) {
         console.error('[/api/upload] error:', err);
         return json({ error: err instanceof Error ? err.message : 'Upload failed.' }, 500);
+      }
+    }
+
+    // Serve uploaded product photos on the site domain (for WhatsApp previews
+    // and photo links in messages).
+    const imgMatch = url.pathname.match(/^\/img\/([a-zA-Z0-9._-]+)$/);
+    if (imgMatch && request.method === 'GET') {
+      if (typeof env.MY_BUCKET !== 'object' || typeof env.MY_BUCKET?.get !== 'function') {
+        return json({ error: 'R2 binding not available.' }, 500);
+      }
+      const obj = await env.MY_BUCKET.get(imgMatch[1]);
+      if (!obj) return json({ error: 'Photo not found.' }, 404);
+      return new Response(obj.body, {
+        headers: {
+          'Content-Type': obj.httpMetadata?.contentType ?? 'application/octet-stream',
+          'Cache-Control': 'public, max-age=31536000, immutable',
+        },
+      });
+    }
+
+    // Dynamic social preview for product pages requested by link crawlers.
+    const productMatch = url.pathname.match(/^\/product\/([a-z0-9-]+)$/i);
+    if (productMatch && CRAWLER_UA.test(request.headers.get('User-Agent') ?? '')) {
+      const meta = await fetchProductMeta(productMatch[1], env);
+      if (meta) {
+        const image = meta.image_url
+          ? /^https?:\/\//i.test(meta.image_url)
+            ? meta.image_url
+            : `${url.origin}/img/${meta.image_url.replace(/^\/+/, '')}`
+          : `${url.origin}/logo.png`;
+        const priceLine = meta.price != null ? `KSh ${meta.price.toLocaleString()} — ` : '';
+        const assetRes = await env.ASSETS.fetch(new Request(url.origin + '/', request));
+        if (assetRes.ok) {
+          const html = await assetRes.text();
+          const tags = buildOgTags(meta, image);
+          void priceLine;
+          return new Response(injectHead(html, tags), {
+            headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' },
+          });
+        }
       }
     }
 

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { ShoppingCart, MessageCircle, ImageOff } from 'lucide-react';
 import { useCart } from '@/context/CartContext';
 import { resolveImageUrl } from '@/lib/images';
-import { buildWhatsAppUrl } from '@/lib/whatsapp';
+import { buildWhatsAppUrl, buildProductMessage } from '@/lib/whatsapp';
 import { formatKES } from '@/lib/format';
 import { displayGallery } from '@/lib/gallery';
 import type { Product } from '@/lib/types';
@@ -27,7 +27,7 @@ export default function ProductCard({ product, categoryName }: Props) {
       : null;
 
   const waMessage = buildWhatsAppUrl(
-    `Hello Scotts Furniture! I'm interested in "${product.name}" (${formatKES(product.price)}). Is it available?`,
+    buildProductMessage(product, { intro: `Hello Scotts Furniture! I'm interested in this item:` }),
   );
 
   return (

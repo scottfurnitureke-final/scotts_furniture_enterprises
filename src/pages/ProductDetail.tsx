@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { MessageCircle, ShoppingCart, Truck, ShieldCheck, ChevronRight } from 'lucide-react';
 import { useProductBySlug, useProducts, useCategories, useSubcategories } from '@/lib/queries';
 import { formatKES } from '@/lib/format';
-import { buildWhatsAppUrl } from '@/lib/whatsapp';
+import { buildWhatsAppUrl, buildProductMessage } from '@/lib/whatsapp';
 import { useCart } from '@/context/CartContext';
 import ProductCard from '@/components/product/ProductCard';
 import ProductGallery from '@/components/product/ProductGallery';
@@ -47,9 +47,7 @@ export default function ProductDetail() {
       ? Math.round(((product.old_price - product.price) / product.old_price) * 100)
       : null;
 
-  const waOrder = buildWhatsAppUrl(
-    `Hello Scotts Furniture! I would like to order:\n\n${product.name} x${qty} — ${formatKES(product.price * qty)}\n\nPlease confirm availability and delivery.`,
-  );
+  const waOrder = buildWhatsAppUrl(buildProductMessage(product, { qty }));
 
   return (
     <div className="container-app py-8 sm:py-10">
