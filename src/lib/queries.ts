@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { supabase } from './supabase';
-import type { Category, Product, Subcategory } from './types';
+import type { Category, Product, Subcategory, Guide } from './types';
 
 export function useCategories() {
   const [categories, setCategories] = useState<Category[]>([]);
@@ -135,4 +135,64 @@ export function useProductBySlug(slug: string | undefined) {
   }, [slug]);
 
   return { product, loading, error };
+}
+
+export function useGuides() {
+  const [guides, setGuides] = useState<Guide[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    setLoading(true);
+    supabase
+      .from('guides')
+      .select('*')
+      .eq('published', true)
+      .order('created_at', { ascending: false })
+      .then(({ data, error }) => {
+        if (!alive) return;
+        if (error) setError(error.message);
+        else setGuides((data ?? []) as Guide[]);
+        setLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  return { guides, loading, error };
+}
+
+export function useGuideBySlug(slug: string | undefined) {
+  const [guide, setGuide] = useState<Guide | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    if (!slug) {
+      setGuide(null);
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    supabase
+      .from('guides')
+      .select('*')
+      .eq('slug', slug)
+      .eq('published', true)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (!alive) return;
+        if (error) setError(error.message);
+        else setGuide(data);
+        setLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [slug]);
+
+  return { guide, loading, error };
 }

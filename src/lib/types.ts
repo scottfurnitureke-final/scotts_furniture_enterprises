@@ -3,8 +3,6 @@ export interface Category {
   name: string;
   slug: string;
   image: string | null;
-  image_url: string | null;
-  parent_id: string | null;
   description: string | null;
   sort_order: number;
 }
@@ -14,7 +12,6 @@ export interface Subcategory {
   category_id: string;
   name: string;
   slug: string;
-  image: string | null;
 }
 
 export interface Product {
@@ -47,12 +44,17 @@ export interface OrderRecord {
   total: number;
   status: string;
   created_at: string;
-  delivery_location?: string | null;
-  delivery_address?: string | null;
-  delivery_option?: 'pickup' | 'delivery' | null;
-  delivery_fee?: number | null;
-  payment_method?: 'on_delivery' | 'mpesa' | null;
-  mpesa_code?: string | null;
-  mpesa_amount?: number | null;
-  notes?: string | null;
+}
+
+export interface Guide {
+  id: string;
+  title: string;
+  slug: string;
+  excerpt: string | null;
+  content: string;
+  cover_image: string | null;
+  category_tag: string | null;
+  meta_description: string | null;
+  published: boolean;
+  created_at: string;
 }
