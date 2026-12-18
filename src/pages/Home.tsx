@@ -85,6 +85,7 @@ export default function Home() {
                   src={resolveImageUrl(cat.image)}
                   alt={cat.name}
                   loading="lazy"
+                  decoding="async"
                   className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                 />
               </div>
@@ -178,12 +179,14 @@ export default function Home() {
               src={resolveImageUrl('https://images.pexels.com/photos/6580416/pexels-photo-6580416.jpeg?auto=compress&cs=tinysrgb&h=650&w=940')}
               alt="Coffee table detail"
               loading="lazy"
+              decoding="async"
               className="aspect-[3/4] w-full rounded-xl object-cover shadow-card"
             />
             <img
               src={resolveImageUrl('https://images.pexels.com/photos/7587809/pexels-photo-7587809.jpeg?auto=compress&cs=tinysrgb&h=650&w=940')}
               alt="Bedroom furniture"
               loading="lazy"
+              decoding="async"
               className="mt-8 aspect-[3/4] w-full rounded-xl object-cover shadow-card"
             />
           </div>

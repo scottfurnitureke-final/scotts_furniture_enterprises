@@ -4,6 +4,7 @@ import { supabase } from '@/lib/supabase';
 import { formatKES, slugify } from '@/lib/format';
 import { SUPABASE_URL, R2_PUBLIC_URL } from '@/lib/config';
 import { resolveImageUrl } from '@/lib/images';
+import { compressImage } from '@/lib/compress';
 import type { Category, Product, Subcategory } from '@/lib/types';
 
 const EMPTY = {
@@ -101,16 +102,32 @@ export default function ProductsTab({ products, categories, subcategories }: Pro
     setSaveError(null);
     setUploadingSlot(slot);
     setUploadProgress(0);
+    setOptimizing(true);
 
     const ALLOWED = ['image/jpeg', 'image/png', 'image/webp'];
     if (!ALLOWED.includes(file.type)) {
       setUploadingSlot(null);
+      setOptimizing(false);
       setSaveError('Only JPG, PNG or WebP images are allowed.');
       return;
     }
+    if (file.size > 20 * 1024 * 1024) {
+      setUploadingSlot(null);
+      setOptimizing(false);
+      setSaveError('Image is larger than 20 MB. Please choose a smaller file.');
+      return;
+    }
+
+    try {
+      file = await compressImage(file);
+    } catch {
+      // keep original file if compression fails
+    }
+    setOptimizing(false);
+
     if (file.size > 5 * 1024 * 1024) {
       setUploadingSlot(null);
-      setSaveError('Image is larger than 5 MB. Please choose a smaller file.');
+      setSaveError('Image is still larger than 5 MB after optimization. Please choose a smaller file.');
       return;
     }
 
@@ -192,6 +209,8 @@ export default function ProductsTab({ products, categories, subcategories }: Pro
       setUploadingSlot(null);
     }
   };
+
+  const [optimizing, setOptimizing] = useState(false);
 
   const setPhoto = (slot: number, value: string) => {
     setForm((f) => {
@@ -358,7 +377,9 @@ export default function ProductsTab({ products, categories, subcategories }: Pro
                       style={{ width: `${uploadProgress}%` }}
                     />
                   </div>
-                  <span className="text-xs font-medium text-wood-900/60">Uploading photo {uploadingSlot + 1}… {uploadProgress}%</span>
+                  <span className="text-xs font-medium text-wood-900/60">
+                    {optimizing ? 'Optimizing photo…' : `Uploading photo ${uploadingSlot + 1}… ${uploadProgress}%`}
+                  </span>
                 </div>
               )}
               <p className="mt-1 text-xs text-wood-900/50">

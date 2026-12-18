@@ -62,6 +62,7 @@ export default function ProductCard({ product, categoryName }: Props) {
               src={resolveImageUrl(p)}
               alt={product.name}
               loading={i === 0 ? 'lazy' : 'eager'}
+              decoding="async"
               onError={i === 0 ? () => setFailed(true) : undefined}
               className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-500 ${
                 (multi ? hoverIdx : 0) === i ? 'opacity-100' : 'opacity-0'

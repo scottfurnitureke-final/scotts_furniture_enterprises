@@ -53,6 +53,7 @@ export default function CartDrawer() {
                     src={resolveImageUrl(product.image_url)}
                     alt={product.name}
                     loading="lazy"
+                    decoding="async"
                     className="h-20 w-20 shrink-0 rounded-lg object-cover"
                   />
                   <div className="flex flex-1 flex-col">
