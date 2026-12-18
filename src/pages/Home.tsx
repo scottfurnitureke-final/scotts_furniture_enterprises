@@ -93,31 +93,36 @@ export default function Home() {
       <section className="container-app py-14 sm:py-16">
         <SectionHeading eyebrow="Browse" title="Shop by Category" linkTo="/shop" linkLabel="View all furniture" />
         <div className="grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4">
-          {categories.slice(0, 5).map((cat) => (
-            <Link
-              key={cat.id}
-              to={`/shop/${cat.slug}`}
-              className="group relative overflow-hidden rounded-xl shadow-card transition-all duration-300 hover:-translate-y-1 hover:shadow-card-hover"
-            >
-              <div className="aspect-[4/3] overflow-hidden bg-cream-dark">
-                <img
-                  src={resolveImageUrl(cat.image)}
-                  alt={cat.name}
-                  loading="lazy"
-                  decoding="async"
-                  className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                />
-              </div>
-              <div className="absolute inset-0 bg-gradient-to-t from-wood-950/85 via-wood-950/20 to-transparent" />
-              <div className="absolute inset-x-0 bottom-0 p-4">
-                <h3 className="font-display text-base font-bold text-cream sm:text-xl">{cat.name}</h3>
-                <p className="mt-0.5 text-[11px] text-cream/70 sm:text-xs">
-                  Explore collection →
-                </p>
-              </div>
-            </Link>
-          ))}
-          {/* Fill 4-col grid evenly: a "Shop All" card when 5 items leave a gap */}
+          {categories
+            .filter((c) => !c.parent_id)
+            .map((cat) => {
+              const cover = cat.image_url ?? cat.image;
+              return (
+                <Link
+                  key={cat.id}
+                  to={`/shop/${cat.slug}`}
+                  className="group relative overflow-hidden rounded-xl shadow-card transition-all duration-300 hover:-translate-y-1 hover:shadow-card-hover"
+                >
+                  <div className="aspect-[4/3] overflow-hidden bg-cream-dark">
+                    <img
+                      src={resolveImageUrl(cover)}
+                      alt={cat.name}
+                      loading="lazy"
+                      decoding="async"
+                      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    />
+                  </div>
+                  <div className="absolute inset-0 bg-gradient-to-t from-wood-950/85 via-wood-950/20 to-transparent" />
+                  <div className="absolute inset-x-0 bottom-0 p-4">
+                    <h3 className="font-display text-base font-bold text-cream sm:text-xl">{cat.name}</h3>
+                    <p className="mt-0.5 text-[11px] text-cream/70 sm:text-xs">
+                      Explore collection →
+                    </p>
+                  </div>
+                </Link>
+              );
+            })}
+          {/* Fill 4-col grid evenly: a "Shop All" card when 7 items leave a gap */}
           <Link
             to="/shop"
             className="group relative flex aspect-[4/3] items-center justify-center overflow-hidden rounded-xl bg-wood-900 transition-all duration-300 hover:-translate-y-1 hover:shadow-card-hover"

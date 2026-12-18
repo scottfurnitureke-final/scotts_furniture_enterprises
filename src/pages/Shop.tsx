@@ -36,21 +36,35 @@ export default function Shop() {
   const [pricePreset, setPricePreset] = useState<number | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
 
+  const mainCategories = useMemo(() => categories.filter((c) => !c.parent_id), [categories]);
+
   const catSubs = useMemo(
     () => (activeCategory ? subcategories.filter((s) => s.category_id === activeCategory.id) : []),
     [activeCategory, subcategories],
   );
+  const catSubIds = useMemo(() => new Set(catSubs.map((s) => s.id)), [catSubs]);
 
   useEffect(() => {
     setSelectedSub(null);
   }, [categorySlug]);
 
-  const { products, loading, error } = useProducts({
+  const { products: allInCategory, loading, error } = useProducts({
     categoryId: activeCategory?.id ?? null,
-    subcategoryId: selectedSub,
+    subcategoryId: null,
     search: searchQuery,
     sort,
   });
+
+  // A main category shows products in it AND its subcategories. Products that
+  // were filed under a subcategory store the subcategory's parent as their
+  // category_id, but guard against strays whose category_id points elsewhere.
+  const products = useMemo(
+    () =>
+      selectedSub
+        ? allInCategory.filter((p) => p.subcategory_id === selectedSub)
+        : allInCategory.filter((p) => !p.subcategory_id || catSubIds.has(p.subcategory_id)),
+    [allInCategory, selectedSub, catSubIds],
+  );
 
   const filtered = useMemo(() => {
     if (pricePreset === null) return products;
@@ -110,6 +124,35 @@ export default function Shop() {
         </div>
       </div>
 
+      {/* Horizontal subcategory pills under the heading */}
+      {activeCategory && catSubs.length > 0 && (
+        <div className="-mx-1 mb-6 flex gap-2 overflow-x-auto px-1 pb-1.5">
+          <button
+            onClick={() => setSelectedSub(null)}
+            className={`shrink-0 rounded-full border px-4 py-1.5 text-sm font-medium transition-colors ${
+              !selectedSub
+                ? 'border-gold-500 bg-gold-500 text-wood-950'
+                : 'border-wood-900/15 bg-white text-wood-900/70 hover:border-gold-500 hover:text-gold-600'
+            }`}
+          >
+            All
+          </button>
+          {catSubs.map((s) => (
+            <button
+              key={s.id}
+              onClick={() => setSelectedSub(selectedSub === s.id ? null : s.id)}
+              className={`shrink-0 rounded-full border px-4 py-1.5 text-sm font-medium transition-colors ${
+                selectedSub === s.id
+                  ? 'border-gold-500 bg-gold-500 text-wood-950'
+                  : 'border-wood-900/15 bg-white text-wood-900/70 hover:border-gold-500 hover:text-gold-600'
+              }`}
+            >
+              {s.name}
+            </button>
+          ))}
+        </div>
+      )}
+
       <div className="flex flex-col gap-8 lg:flex-row">
         {/* Filters sidebar */}
         <aside className={`${filtersOpen ? 'block' : 'hidden'} lg:block lg:w-64 lg:shrink-0`}>
@@ -125,7 +168,7 @@ export default function Shop() {
                     All Furniture
                   </button>
                 </li>
-                {categories.map((c) => (
+                {mainCategories.map((c) => (
                   <li key={c.id}>
                     <Link
                       to={`/shop/${c.slug}`}

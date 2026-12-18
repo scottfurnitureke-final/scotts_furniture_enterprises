@@ -3,6 +3,8 @@ export interface Category {
   name: string;
   slug: string;
   image: string | null;
+  image_url: string | null;
+  parent_id: string | null;
   description: string | null;
   sort_order: number;
 }
@@ -12,6 +14,7 @@ export interface Subcategory {
   category_id: string;
   name: string;
   slug: string;
+  image: string | null;
 }
 
 export interface Product {

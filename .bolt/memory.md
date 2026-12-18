@@ -24,33 +24,33 @@
 - Shop cards: cycle gallery photos every 2s on hover with dots; single-photo cards unchanged.
 - Product cards: image, name, category, KSh price (yellow tag), strikethrough old price, Add to Cart + WhatsApp buttons.
 - Navbar: Home, Shop, Living Room, Bedroom, Dining, Office, Outdoor, About, Contact + search + cart badge + WhatsApp button + admin lock icon.
+- Shop by Category grid: main categories only (parent_id IS NULL, sort_order), card backgrounds use category `image_url` from scottfurniture.co.ke, fallback placeholder only when empty; "Shop All" card fills last slot.
+- Shop: main-category filter includes products from all its subcategories; horizontal subcategory pills row with an "All" pill.
 - Checkout UX: pre-checkout details form with per-field red errors; confirmation screen ("Order Received — Tap Send in WhatsApp to complete") with reopen-WhatsApp button.
 - Fully responsive; admin must work well on phones; images lazy-load with fallback.
 
 ## Decisions, constraints & rationale
 
 - Stack: Vite + React + TS + Tailwind; Lucide icons; `@/` alias; no extra UI/icon packages (per `.bolt/prompt`).
-- Supabase for DB + auth only — never Supabase Storage; product images on Cloudflare R2 (bucket `scottfurnitureke-final`). Build outputs `index.html` at `dist/` root.
-- Tables: categories, subcategories, products, orders, settings, bulk quotes. Products has `image_url` (main) + `images` array. Orders extended via additive migration. Seeded: 5 categories, 16 subcategories, 17 products.
+- Supabase for DB + auth only — never Supabase Storage; product/category images on Cloudflare R2 (bucket `scottfurnitureke-final`). Build outputs `index.html` at `dist/` root.
+- Tables: categories, subcategories, products, orders, settings, bulk quotes. Products has `image_url` (main) + `images` array. Seeded: 5 categories, 16 subcategories, 17 products (site shows 7 main categories).
+- Category cover photos: uploaded via admin Categories panel per category and subcategory. Browser compresses to WebP, uploads through shared `/api/upload` helper (same route as product photos), filename/URL saved to categories `image_url` (new column) — legacy `image` column still read as fallback. Subcategories have their own new `image` column. Storefront prefers `image_url`, falls back to `image`. Admin uploader shows thumbnail, Upload/Change Cover Photo button, Remove option, progress bar, real backend errors.
 - RLS: anonymous read catalog, submit orders/quotes; only authenticated admins modify — verified live.
 - Pre-checkout form: required Full Name, Phone (07xx / +2547xx), Delivery Location dropdown (Nairobi CBD, Westlands, Kilimani, Kileleshwa, Lavington, Karen, Ruiru, Thika, Mombasa, Kisumu, Nakuru, Other) + exact address; Pickup (Free) / Delivery; Pay on Delivery or M-Pesa (reveals Paybill block + required M-Pesa Code pattern + Amount); optional note.
 - Submit Order: saves with status "Pending", builds WhatsApp NEW ORDER message (contact, location, payment + code, per-product lines with photo + links, total) via `wa.me` using seller number from Settings; confirmation screen follows.
 - Admin Orders tab shows M-Pesa code + amount, delivery details, customer phone, note, "Open WhatsApp to Reply" (wa.me to customer).
-- Shop: search, category/subcategory filters, price sort, price range; persisted slide-out cart.
 - Multi-photo gallery: admin form has 4 upload slots (Photo 1 = main) with progress bar, preview, replace, remove, reorder; saved to `image_url` + `images`. Hero pulls all gallery photos.
-- R2 upload — RESOLVED: direct browser-to-R2 upload failed ("Failed to fetch", cross-origin). Fix deployed: upload service (same host as app) receives the file in one request and forwards to R2 server-side; browser never talks to Cloudflare. No bucket CORS or Cloudflare variable/binding changes needed. Response returns filename + public URL; only filename stored on product. Form now surfaces the service's real error messages. All six R2 credentials stored as Bolt Secrets (never in `.env` or frontend code) — confirmed present.
+- R2 upload — RESOLVED: browser never talks to Cloudflare directly; an upload service on the same host receives files in one request and forwards to R2 server-side. No bucket CORS changes needed. Response returns filename + public URL; only filename stored. All six R2 credentials stored as Bolt Secrets (never in `.env` or frontend code).
 - Env: app reads `VITE_PUBLIC_SUPABASE_URL` / `VITE_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (plus older `VITE_SUPABASE_*` variants); missing envs show config error on `/admin`. Platform has previously reverted `.env` names — recheck if auth/data fails.
-- Admin access via email allowlist (no admins/roles table — same rights automatic for allowlisted emails); admin profile auto-created. When recreating auth users directly, `identities.provider_id` must equal user id, not `'email'`.
-- Second admin added: scottfurnitureke@gmail.com (password set via Supabase Auth only; credentials omitted from memory). No changes to existing admin or site rebuild.
-- Discovery (unresolved): Supabase auth data appears to have been reset — director@scottfurniture.co.ke account is currently missing and needs recreation (needs a new password or "Forgot Password" flow).
+- Admin access via email allowlist (no admins/roles table); admin profile auto-created. When recreating auth users directly, `identities.provider_id` must equal user id, not `'email'`. Second admin: scottfurnitureke@gmail.com (credentials omitted).
 - Do NOT use stock/Pexels URLs for uploaded products.
 - User instruction: UPDATE in place, do NOT rebuild.
 
 ## Open questions & assumptions
 
-- R2 upload fix deployed but not yet tested by user: upload a photo via admin form, save, refresh, confirm photo appears in admin list / shop card / product page. If it fails, the form now shows the specific cause.
-- Recreate director@scottfurniture.co.ke auth account (needs password from user or password reset) and re-verify allowlist migration is applied.
-- User must test both `/admin` logins; director login will likely fail until that account is recreated.
+- Category cover-photo feature: code typechecks/builds but not visually tested — user should upload a cover in Admin Categories, then confirm it appears in the panel and homepage grid; also verify a page refresh after upload reflects the new photo immediately.
+- R2 upload flow overall still awaiting user end-to-end test via admin forms.
+- Recreate director@scottfurniture.co.ke auth account (needs password from user or password reset) and re-verify allowlist migration is applied; test both `/admin` logins.
 - Pre-checkout flow not yet visually verified end to end: validation, order save, WhatsApp message content, confirmation screen, admin order display + reply button.
 - Multi-photo gallery tested on "Nairobi 3-Seater Fabric Sofa" but not visually verified (carousel, thumbnails, auto-advance, zoom, hover cycling).
 - Real product photography to replace stock images.

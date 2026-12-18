@@ -271,7 +271,7 @@ export default function ProductsTab({ products, categories, subcategories }: Pro
               <label className="label" htmlFor="p-cat">Category</label>
               <select id="p-cat" className="input" value={form.category_id} onChange={(e) => setForm({ ...form, category_id: e.target.value, subcategory_id: '' })}>
                 <option value="">—</option>
-                {categories.map((c) => (
+                {categories.filter((c) => !c.parent_id).map((c) => (
                   <option key={c.id} value={c.id}>{c.name}</option>
                 ))}
               </select>
