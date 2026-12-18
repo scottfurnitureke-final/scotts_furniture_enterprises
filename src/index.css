@@ -55,3 +55,29 @@
   transform: rotateY(360deg);
   transition: transform 0.6s ease-in-out;
 }
+
+/* Hero floating contact badge */
+@keyframes hero-badge-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+@keyframes hero-logo-spin {
+  0% { transform: rotateY(0deg); }
+  100% { transform: rotateY(360deg); }
+}
+.hero-badge {
+  animation: hero-badge-float 4s ease-in-out infinite;
+}
+.hero-badge-logo {
+  transform-style: preserve-3d;
+  will-change: transform;
+  animation: hero-logo-spin 4s linear infinite;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), 0 0 0 2px rgba(234, 179, 8, 0.65), 0 0 18px rgba(245, 179, 1, 0.35);
+}
+.hero-badge-pill {
+  animation: hero-badge-float 4s ease-in-out infinite;
+  animation-delay: 0.6s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-badge, .hero-badge-logo, .hero-badge-pill { animation: none; }
+}

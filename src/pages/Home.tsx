@@ -66,6 +66,25 @@ export default function Home() {
             <SocialIcons className="mt-6" />
           </div>
         </div>
+
+        {/* Floating contact badge: rotating logo + tap-to-call pill */}
+        <div className="pointer-events-none absolute bottom-20 right-4 z-20 flex flex-col items-center gap-3 sm:bottom-24 sm:right-8">
+          <img
+            src="/logo.png"
+            alt="Scott Furniture logo"
+            className="hero-badge-logo h-16 w-16 rounded-full sm:h-20 sm:w-20"
+          />
+          <a
+            href="tel:+254112560559"
+            aria-label="Call Scott Furniture: +254 112 560 559"
+            className="hero-badge-pill pointer-events-auto flex items-center gap-2 rounded-lg border border-gold-500 bg-wood-950/95 px-3 py-2 shadow-lg shadow-black/40 transition-transform hover:scale-105 sm:px-4"
+          >
+            <span aria-hidden>☎️</span>
+            <span className="text-xs font-bold tracking-wide text-gold-300 sm:text-sm">
+              +254 112 560 559
+            </span>
+          </a>
+        </div>
       </section>
 
       <TrustBadges />
