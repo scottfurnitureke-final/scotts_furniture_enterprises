@@ -5,7 +5,8 @@ import type { Product } from './types';
  * Product.image_url is Photo 1; product.images holds Photos 2-4.
  */
 export function productGallery(product: Pick<Product, 'image_url' | 'images'>): string[] {
-  return [product.image_url, ...(product.images ?? [])].filter(
+  const extra: string[] = Array.isArray(product.images) ? product.images : [];
+  return [product.image_url, ...extra].filter(
     (v): v is string => !!v && v.length > 0,
   );
 }

@@ -15,9 +15,11 @@ type Slide =
 
 export default function HeroSlideshow({ products }: { products: Product[] }) {
   const slides = useMemo<Slide[]>(() => {
+    const list = Array.isArray(products) ? products : [];
     const photos: Slide[] = [];
-    for (const p of products) {
-      const urls = [p.image_url, ...(p.images ?? [])]
+    for (const p of list) {
+      const extra: string[] = Array.isArray(p.images) ? p.images : [];
+      const urls = [p.image_url, ...extra]
         .filter((u): u is string => !!u)
         .slice(0, 2);
       for (const url of urls) {
