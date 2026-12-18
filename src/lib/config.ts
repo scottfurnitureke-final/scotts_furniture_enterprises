@@ -9,7 +9,7 @@ export const SUPABASE_KEY =
 export const R2_PUBLIC_URL =
   (import.meta.env.VITE_PUBLIC_R2_URL as string | undefined) ??
   (import.meta.env.VITE_R2_PUBLIC_URL as string | undefined) ??
-  'https://scottsfurniture.co.ke';
+  'https://media.scottsfurniture.co.ke';
 
 // Emails allowed into the admin panel. A successful sign-in with one of these
 // is granted admin access immediately; no admin record has to exist first.
