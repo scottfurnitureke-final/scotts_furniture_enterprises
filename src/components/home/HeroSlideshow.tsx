@@ -1,43 +1,88 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { FALLBACK_IMAGE } from '@/lib/images';
+import { FALLBACK_IMAGE, resolveImageUrl } from '@/lib/images';
+import type { Product } from '@/lib/types';
 
-const SLIDE_MS = 4000;
+const PHOTO_MS = 3000;
+const LOGO_MS = 2000;
+const PHOTOS_PER_BATCH = 4;
+// After a manual arrow/dot tap, autoplay stays paused for this long.
+const MANUAL_RESUME_MS = 10000;
 
-export default function HeroSlideshow({ imageUrls }: { imageUrls: (string | null | undefined)[] }) {
-  const slides = useMemo<string[]>(() => {
-    const withPhotos = imageUrls.filter((u): u is string => !!u);
-    const picked: string[] = [];
-    if (withPhotos.length) {
-      for (let i = 0; i < 4; i++) picked.push(withPhotos[i % withPhotos.length]);
-    } else {
-      picked.push(FALLBACK_IMAGE);
+type Slide =
+  | { type: 'photo'; url: string; slug: string | null; name: string | null }
+  | { type: 'logo' };
+
+export default function HeroSlideshow({ products }: { products: Product[] }) {
+  const slides = useMemo<Slide[]>(() => {
+    const photos: Slide[] = [];
+    for (const p of products) {
+      const urls = [p.image_url, ...(p.images ?? [])]
+        .filter((u): u is string => !!u)
+        .slice(0, 2);
+      for (const url of urls) {
+        photos.push({ type: 'photo', url: resolveImageUrl(url), slug: p.slug, name: p.name });
+      }
     }
-    return picked;
-  }, [imageUrls]);
+    if (!photos.length) photos.push({ type: 'photo', url: FALLBACK_IMAGE, slug: null, name: null });
 
-  // Last slide is always the centered logo on dark background.
-  const count = slides.length + 1;
+    // A flipping-logo intermission after every 4 product photos.
+    const sequence: Slide[] = [];
+    for (let i = 0; i < photos.length; i++) {
+      sequence.push(photos[i]);
+      if ((i + 1) % PHOTOS_PER_BATCH === 0) sequence.push({ type: 'logo' });
+    }
+    return sequence;
+  }, [products]);
+
+  const count = slides.length;
   const [index, setIndex] = useState(0);
-  const [paused, setPaused] = useState(false);
+  const [hoverPaused, setHoverPaused] = useState(false);
+  const [manualPaused, setManualPaused] = useState(false);
+  const paused = hoverPaused || manualPaused;
+  const resumeTimer = useRef<number | null>(null);
   const touchStartX = useRef<number | null>(null);
 
+  // Per-slide duration: photos 3s, logo intermission 2s.
   useEffect(() => {
     if (paused) return;
-    const t = window.setInterval(() => setIndex((i) => (i + 1) % count), SLIDE_MS);
-    return () => window.clearInterval(t);
-  }, [paused, count]);
+    const slide = slides[index];
+    const ms = slide?.type === 'logo' ? LOGO_MS : PHOTO_MS;
+    const t = window.setTimeout(() => setIndex((i) => (i + 1) % count), ms);
+    return () => window.clearTimeout(t);
+  }, [index, paused, count, slides]);
 
-  const go = (dir: number) => setIndex((i) => (i + dir + count) % count);
-  const isLogo = index === slides.length;
-  const current = isLogo ? undefined : slides[index];
+  const pauseManually = () => {
+    setManualPaused(true);
+    if (resumeTimer.current) window.clearTimeout(resumeTimer.current);
+    resumeTimer.current = window.setTimeout(() => setManualPaused(false), MANUAL_RESUME_MS);
+  };
+
+  const go = (dir: number) => {
+    pauseManually();
+    setIndex((i) => (i + dir + count) % count);
+  };
+
+  const goTo = (i: number) => {
+    pauseManually();
+    setIndex(i);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (resumeTimer.current) window.clearTimeout(resumeTimer.current);
+    };
+  }, []);
+
+  const slide = slides[index] ?? slides[0];
+  const isLogo = slide?.type === 'logo';
 
   return (
     <div
       className="absolute inset-0"
-      data-slide={current === undefined ? 'logo' : 'photo'}
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
+      data-slide={isLogo ? 'logo' : 'photo'}
+      onMouseEnter={() => setHoverPaused(true)}
+      onMouseLeave={() => setHoverPaused(false)}
       onTouchStart={(e) => {
         touchStartX.current = e.touches[0].clientX;
       }}
@@ -48,31 +93,52 @@ export default function HeroSlideshow({ imageUrls }: { imageUrls: (string | null
         touchStartX.current = null;
       }}
     >
-      {slides.map((url, i) => (
-        <div
-          key={`${url}-${i}`}
-          className={`absolute inset-0 transition-opacity duration-1000 ${i === index ? 'opacity-100' : 'opacity-0'}`}
-          aria-hidden={i !== index}
-        >
-          <img
-            src={url}
-            alt=""
-            loading={i === 0 ? 'eager' : 'lazy'}
-            className={`h-full w-full object-cover ${i === index ? 'scale-105' : 'scale-100'} transition-transform duration-[4000ms] ease-linear`}
-          />
-        </div>
-      ))}
-
-      {/* Logo slide (shown after the photo slots) */}
-      <div
-        className={`absolute inset-0 flex items-center justify-center bg-wood-950 transition-opacity duration-1000 ${isLogo ? 'opacity-100' : 'opacity-0'}`}
-        aria-hidden={!isLogo}
-      >
-        <img src="/logo.png" alt="Scott Furniture Enterprises" className="h-28 w-28 rounded-full shadow-card sm:h-40 sm:w-40" />
-      </div>
+      {slides.map((s, i) =>
+        s.type === 'photo' ? (
+          <div
+            key={`photo-${i}-${s.url}`}
+            className={`absolute inset-0 transition-opacity duration-1000 ${i === index ? 'opacity-100' : 'opacity-0'}`}
+            aria-hidden={i !== index}
+          >
+            <img
+              src={s.url}
+              alt={s.name ?? ''}
+              loading={i === 0 ? 'eager' : 'lazy'}
+              className={`h-full w-full object-cover ${i === index ? 'scale-105' : 'scale-100'} transition-transform duration-[3000ms] ease-linear`}
+            />
+          </div>
+        ) : (
+          <div
+            key={`logo-${i}`}
+            className={`absolute inset-0 flex items-center justify-center bg-[#2A1810] transition-opacity duration-1000 ${i === index ? 'opacity-100' : 'opacity-0'}`}
+            aria-hidden={i !== index}
+          >
+            <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(245,179,1,0.22),transparent_60%)]" />
+            <img
+              src="/logo.png"
+              alt="Scott Furniture Enterprises"
+              className={`h-28 w-28 rounded-full shadow-[0_0_80px_rgba(245,179,1,0.35)] sm:h-40 sm:w-40 ${
+                i === index ? 'hero-logo-intermission' : ''
+              }`}
+            />
+          </div>
+        ),
+      )}
 
       {/* Readability overlay */}
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-wood-950/90 via-wood-950/60 to-wood-950/30" />
+
+      {/* Subtle badge linking to the featured product on screen */}
+      {!isLogo && slide.type === 'photo' && slide.slug && (
+        <div className="absolute inset-x-0 bottom-16 z-10 flex justify-center">
+          <a
+            href={`/product/${slide.slug}`}
+            className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-gold-500/60 bg-wood-950/70 px-3.5 py-1.5 text-xs font-semibold text-gold-300 backdrop-blur transition-colors hover:bg-wood-950/90 hover:text-gold-200"
+          >
+            Shop this piece →
+          </a>
+        </div>
+      )}
 
       {/* Controls */}
       <div className="absolute inset-x-0 bottom-5 z-10 flex items-center justify-center gap-4">
@@ -84,12 +150,18 @@ export default function HeroSlideshow({ imageUrls }: { imageUrls: (string | null
           <ChevronLeft size={18} />
         </button>
         <div className="flex items-center gap-2">
-          {Array.from({ length: count }).map((_, i) => (
+          {slides.map((s, i) => (
             <button
-              key={i}
-              onClick={() => setIndex(i)}
-              aria-label={`Go to slide ${i + 1}`}
-              className={`h-2 rounded-full transition-all duration-300 ${i === index ? 'w-6 bg-gold-500' : 'w-2 bg-cream/50 hover:bg-cream/80'}`}
+              key={`dot-${i}`}
+              onClick={() => goTo(i)}
+              aria-label={s.type === 'logo' ? `Logo slide ${i + 1}` : `Go to slide ${i + 1}`}
+              className={`h-2 rounded-full transition-all duration-300 ${
+                i === index
+                  ? 'w-6 bg-gold-500'
+                  : s.type === 'logo'
+                    ? 'w-2 bg-cream/30 hover:bg-cream/60'
+                    : 'w-2 bg-cream/50 hover:bg-cream/80'
+              }`}
             />
           ))}
         </div>

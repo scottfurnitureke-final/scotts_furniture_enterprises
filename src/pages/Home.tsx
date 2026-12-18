@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { useMemo } from 'react';
 import { Truck, Smartphone, ShieldCheck, Quote, Star, MessageCircle } from 'lucide-react';
 import { useCategories, useProducts } from '@/lib/queries';
 import { resolveImageUrl } from '@/lib/images';
@@ -31,16 +32,19 @@ export default function Home() {
   const { products: featured, loading } = useProducts({ featuredOnly: true, sort: 'featured', limit: 8 });
   const { products: allProducts } = useProducts({ limit: 12 });
 
-  const heroPhotos = allProducts
-    .flatMap((p) => [p.image_url, ...(p.images ?? [])])
-    .filter((u): u is string => !!u)
-    .slice(0, 4);
+  // Hero playlist: featured products, newest first, 2 photos each.
+  const heroPlaylist = useMemo(() => {
+    const byNewest = [...featured].sort(
+      (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
+    );
+    return byNewest.length ? byNewest : allProducts.slice(0, 4);
+  }, [featured, allProducts]);
 
   return (
     <>
       {/* Hero */}
       <section className="relative">
-        <HeroSlideshow imageUrls={heroPhotos} />
+        <HeroSlideshow products={heroPlaylist} />
         <div className="container-app relative flex min-h-[70vh] items-center py-20 sm:min-h-[78vh]">
           <div className="max-w-2xl">
             <h1 className="font-display text-4xl font-bold leading-tight text-cream sm:text-5xl lg:text-6xl">
