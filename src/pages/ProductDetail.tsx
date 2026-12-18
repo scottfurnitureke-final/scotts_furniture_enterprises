@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { MessageCircle, ShoppingCart, Truck, ShieldCheck, ChevronRight } from 'lucide-react';
 import { useProductBySlug, useProducts, useCategories, useSubcategories } from '@/lib/queries';
@@ -8,6 +8,8 @@ import { useCart } from '@/context/CartContext';
 import ProductCard from '@/components/product/ProductCard';
 import ProductGallery from '@/components/product/ProductGallery';
 import { displayGallery } from '@/lib/gallery';
+import { setProductJsonLd, clearProductJsonLd } from '@/lib/seo';
+import { resolveImageUrl } from '@/lib/images';
 import { WhatsAppFloat } from '@/components/common/Sections';
 
 export default function ProductDetail() {
@@ -19,6 +21,21 @@ export default function ProductDetail() {
   const [qty, setQty] = useState(1);
 
   const gallery = useMemo(() => (product ? displayGallery(product) : []), [product]);
+
+  // Product structured data for search engines (rich snippets).
+  useEffect(() => {
+    if (product) {
+      setProductJsonLd({
+        name: product.name,
+        description: product.description,
+        slug: product.slug,
+        price: Number(product.price),
+        imageUrls: gallery.map((g) => resolveImageUrl(g)),
+        inStock: product.stock > 0,
+      });
+    }
+    return () => clearProductJsonLd();
+  }, [product, gallery]);
 
   const category = categories.find((c) => c.id === product?.category_id);
   const subcategory = subcategories.find((s) => s.id === product?.subcategory_id);

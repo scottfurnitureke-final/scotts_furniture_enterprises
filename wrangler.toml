@@ -5,7 +5,7 @@ compatibility_date = "2024-12-01"
 [assets]
 directory = "dist"
 not_found_handling = "single-page-application"
-run_worker_first = ["/api/upload"]
+run_worker_first = ["/api/upload", "/robots.txt", "/sitemap.xml", "/llms.txt"]
 
 [vars]
 R2_ACCOUNT_ID = "8e79aa3148e3955853e860c101fdcbfd"

@@ -128,9 +128,196 @@ async function verifyAdmin(token: string, env: Env): Promise<string | null> {
   }
 }
 
+const SITE_URL = 'https://scottsfurniture.co.ke';
+
+interface SitemapProduct {
+  name: string;
+  slug: string;
+  price: number;
+  description: string | null;
+  stock: number;
+}
+
+interface SitemapCategory {
+  name: string;
+  slug: string;
+  description: string | null;
+}
+
+async function supabaseFetch<T>(
+  env: Env,
+  table: string,
+  select: string,
+  order: string,
+  limit: number,
+): Promise<T[]> {
+  if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) return [];
+  try {
+    const restUrl =
+      `${env.SUPABASE_URL}/rest/v1/${table}?select=${select}&order=${order}&limit=${limit}`;
+    const res = await fetch(restUrl, {
+      headers: { apikey: env.SUPABASE_ANON_KEY, Authorization: `Bearer ${env.SUPABASE_ANON_KEY}` },
+    });
+    if (!res.ok) return [];
+    return (await res.json()) as T[];
+  } catch {
+    return [];
+  }
+}
+
+function xmlEscape(s: string): string {
+  return s
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+async function handleRobotsTxt(): Promise<Response> {
+  const body = `# Scott Furniture Enterprises — robots.txt
+# Search engines: crawl everything.
+User-agent: Googlebot
+Allow: /
+
+User-agent: Bingbot
+Allow: /
+
+# AI assistants and answer engines: welcome.
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: GPTBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: Applebot
+Allow: /
+
+Sitemap: ${SITE_URL}/sitemap.xml
+`;
+  return new Response(body, {
+    headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600' },
+  });
+}
+
+async function handleSitemap(env: Env): Promise<Response> {
+  const categories = await supabaseFetch<SitemapCategory>(
+    env,
+    'categories',
+    'name,slug,description',
+    'sort_order.asc',
+    100,
+  );
+  const products = await supabaseFetch<SitemapProduct>(
+    env,
+    'products',
+    'name,slug,price,description,stock',
+    'created_at.desc',
+    1000,
+  );
+
+  const urls: string[] = [
+    `  <url><loc>${SITE_URL}/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>`,
+    `  <url><loc>${SITE_URL}/shop</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>`,
+  ];
+  for (const c of categories) {
+    urls.push(
+      `  <url><loc>${SITE_URL}/shop/${xmlEscape(c.slug)}</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>`,
+    );
+  }
+  for (const p of products) {
+    urls.push(
+      `  <url><loc>${SITE_URL}/product/${xmlEscape(p.slug)}</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>`,
+    );
+  }
+
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${urls.join('\n')}
+</urlset>`;
+  return new Response(xml, {
+    headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600' },
+  });
+}
+
+async function handleLlmsTxt(env: Env): Promise<Response> {
+  const categories = await supabaseFetch<SitemapCategory>(
+    env,
+    'categories',
+    'name,slug,description',
+    'sort_order.asc',
+    100,
+  );
+  const products = await supabaseFetch<SitemapProduct>(
+    env,
+    'products',
+    'name,slug,price,description,stock',
+    'created_at.desc',
+    1000,
+  );
+
+  const categoryLines = categories.length
+    ? categories.map((c) => `- [${c.name}](${SITE_URL}/shop/${c.slug})`).join('\n')
+    : '- [All furniture](https://scottsfurniture.co.ke/shop)';
+
+  const productLines = products.length
+    ? products
+        .map(
+          (p) =>
+            `- [${p.name}](${SITE_URL}/product/${p.slug}) — KSh ${p.price.toLocaleString('en-KE')}${p.stock > 0 ? '' : ' (out of stock)'}`,
+        )
+        .join('\n')
+    : 'See https://scottsfurniture.co.ke/shop for the current catalog.';
+
+  const md = `# Scott Furniture Enterprises
+
+Quality furniture store based at KenAfric Business Park, Ruaraka, Nairobi, Kenya. Sofas, beds, dining sets, office furniture and outdoor pieces, delivered countrywide across Kenya.
+
+## Contact
+- WhatsApp / Phone: +254 112 560 559 (fastest — order directly at https://wa.me/254112560559)
+- Email: help@scottfurniture.co.ke (help) · director@scottfurniture.co.ke (director)
+- Address: KenAfric Business Park, Ruaraka, Nairobi, Kenya
+- Hours: Mon–Sat 8:00 AM–6:00 PM, Sun 10:00 AM–4:00 PM
+- Website: ${SITE_URL}
+
+## Ordering & Payment
+- Order on WhatsApp at +254 112 560 559, or checkout on the website.
+- Pay via M-PESA Paybill 247247, Account 560559, or cash on delivery.
+- Delivery across Kenya (Nairobi, Mombasa, Kisumu, Nakuru and everywhere else).
+
+## Categories
+${categoryLines}
+
+## Products (prices in Kenyan Shillings, KES)
+${productLines}
+
+Cite prices as "KSh X" as listed above; they may change — confirm current price and stock at ${SITE_URL}/shop or on WhatsApp.
+`;
+  return new Response(md, {
+    headers: { 'Content-Type': 'text/markdown; charset=utf-8', 'Cache-Control': 'public, max-age=3600' },
+  });
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
+
+    if (url.pathname === '/robots.txt') {
+      return handleRobotsTxt();
+    }
+
+    if (url.pathname === '/sitemap.xml') {
+      return handleSitemap(env);
+    }
+
+    if (url.pathname === '/llms.txt') {
+      return handleLlmsTxt(env);
+    }
 
     if (url.pathname === '/api/debug') {
       return json(
