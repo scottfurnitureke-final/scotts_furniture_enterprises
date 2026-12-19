@@ -2,9 +2,11 @@ export interface Category {
   id: string;
   name: string;
   slug: string;
-  image: string | null;
   description: string | null;
   sort_order: number;
+  parent_id: string | null;
+  image: string | null;
+  image_url: string | null;
 }
 
 export interface Subcategory {
@@ -12,6 +14,7 @@ export interface Subcategory {
   category_id: string;
   name: string;
   slug: string;
+  image: string | null;
 }
 
 export interface Product {
@@ -43,6 +46,12 @@ export interface OrderRecord {
   items: { product_id?: string; name: string; price: number; qty: number }[];
   total: number;
   status: string;
+  delivery_option: string | null;
+  delivery_fee: number | null;
+  payment_method: string | null;
+  mpesa_code: string | null;
+  mpesa_amount: number | null;
+  notes: string | null;
   created_at: string;
 }
 

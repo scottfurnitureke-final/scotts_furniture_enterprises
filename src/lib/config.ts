@@ -21,6 +21,7 @@ export const ADMIN_EMAILS = [
 
 export const STORE_NAME = 'Scott Furniture Enterprises';
 export const STORE_ADDRESS = 'KenAfric Business Park, Ruaraka, Nairobi, Kenya';
+export const STORE_MAP_URL = 'https://share.google/1caoDY6xaChWZ9ywe';
 
 // Defaults; the admin can override these via the site_settings table.
 export const DEFAULT_WHATSAPP = '254112560559';

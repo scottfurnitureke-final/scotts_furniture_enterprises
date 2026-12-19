@@ -8,7 +8,8 @@
 - Emails: help@scottfurniture.co.uk (help), director@scottfurniture.co.ke (director). Both admin-editable.
 - M-PESA Paybill 247247, Account 560559 shown at checkout with Copy buttons + "I Have Paid"; admin-editable.
 - Socials (new tab): Facebook profile.php?id=61577391937996, Instagram @scott_furniture_enteprises, TikTok @scottenterprise7 — header, hero, Follow Us block, footer.
-- Storefront + full admin at `/admin` (Supabase Auth). Admin access via footer "Admin Login" link AND small lock icon top-right in header next to cart icon; no admin item in main nav.
+- Store location Google Maps share link (`https://share.google/1caoDY6xaChWZ9ywe`) shown as "Open in Google Maps" on Contact page Visit Us card and "Get Directions" in footer; opens new tab.
+- Storefront + full admin at `/admin` (Supabase Auth). Admin access via footer "Admin Login" link AND small lock icon top-right in header next to cart icon.
 
 ## Brand personality & voice
 
@@ -24,8 +25,9 @@
 - Shop cards: cycle gallery photos every 2s on hover with dots; single-photo cards unchanged.
 - Product cards: image, name, category, KSh price (yellow tag), strikethrough old price, Add to Cart + WhatsApp buttons.
 - Navbar: Home, Shop, Living Room, Bedroom, Dining, Office, Outdoor, About, Contact + search + cart badge + WhatsApp button + admin lock icon.
-- Shop by Category grid: main categories only (parent_id IS NULL, sort_order), card backgrounds use category `image_url` from scottfurniture.co.ke, fallback placeholder only when empty; "Shop All" card fills last slot.
+- Shop by Category grid: main categories only, card backgrounds use category `image_url`, fallback placeholder only when empty; "Shop All" card fills last slot.
 - Shop: main-category filter includes products from all its subcategories; horizontal subcategory pills row with an "All" pill.
+- Guides hub `/guides`: card grid (cover image, category tag, excerpt, "Read the guide" link); guide detail `/guides/:slug` — breadcrumb back link, date, cover image, dark CTA block at end (Shop Furniture + WhatsApp), "More Guides" suggestions. Structured data injected per page and cleaned up on unmount. Linked from footer Quick Links ("Buying Guides").
 - Checkout UX: pre-checkout details form with per-field red errors; confirmation screen ("Order Received — Tap Send in WhatsApp to complete") with reopen-WhatsApp button.
 - Fully responsive; admin must work well on phones; images lazy-load with fallback.
 
@@ -33,14 +35,16 @@
 
 - Stack: Vite + React + TS + Tailwind; Lucide icons; `@/` alias; no extra UI/icon packages (per `.bolt/prompt`).
 - Supabase for DB + auth only — never Supabase Storage; product/category images on Cloudflare R2 (bucket `scottfurnitureke-final`). Build outputs `index.html` at `dist/` root.
-- Tables: categories, subcategories, products, orders, settings, bulk quotes. Products has `image_url` (main) + `images` array. Seeded: 5 categories, 16 subcategories, 17 products (site shows 7 main categories).
-- Category cover photos: uploaded via admin Categories panel per category and subcategory. Browser compresses to WebP, uploads through shared `/api/upload` helper (same route as product photos), filename/URL saved to categories `image_url` (new column) — legacy `image` column still read as fallback. Subcategories have their own new `image` column. Storefront prefers `image_url`, falls back to `image`. Admin uploader shows thumbnail, Upload/Change Cover Photo button, Remove option, progress bar, real backend errors.
+- Tables: categories, subcategories, products, orders, settings, bulk quotes, guides. Products has `image_url` (main) + `images` array. Seeded: 5 categories, 16 subcategories, 17 products.
+- Guides table: id uuid, title, slug unique, excerpt, content, cover_image, category_tag, meta_description, published default true, created_at; RLS public SELECT + authenticated admin ALL. Seeded with 4 comprehensive Kenyan buyer guides (sofa for Nairobi homes, beds, dining tables, furniture delivery) referencing local neighborhoods (Kahawa Sukari, Ruaka, Kilimani, Westlands, Syokimau, Thika Road) + countrywide delivery. New guides auto-appear on hub/detail pages.
+- SEO: sitemap.xml and llms.txt auto-include guides hub + all published guides alongside categories/products; changes take effect on next Worker deploy. Guides linked in footer Quick Links.
+- Category cover photos: uploaded via admin Categories panel; browser compresses to WebP, uploads via shared `/api/upload` helper; saved to categories `image_url` (legacy `image` column as fallback). Subcategories have own `image` column. Admin uploader shows thumbnail, Upload/Change/Remove, progress bar, real backend errors.
 - RLS: anonymous read catalog, submit orders/quotes; only authenticated admins modify — verified live.
-- Pre-checkout form: required Full Name, Phone (07xx / +2547xx), Delivery Location dropdown (Nairobi CBD, Westlands, Kilimani, Kileleshwa, Lavington, Karen, Ruiru, Thika, Mombasa, Kisumu, Nakuru, Other) + exact address; Pickup (Free) / Delivery; Pay on Delivery or M-Pesa (reveals Paybill block + required M-Pesa Code pattern + Amount); optional note.
+- Pre-checkout form: required Full Name, Phone (07xx / +2547xx), Delivery Location dropdown (Nairobi CBD, Westlands, Kilimani, Kileleshwa, Lavington, Karen, Ruiru, Thika, Mombasa, Kisumu, Nakuru, Other) + exact address; Pickup (Free) / Delivery; Pay on Delivery or M-Pesa (Paybill block + required M-Pesa Code pattern + Amount); optional note.
 - Submit Order: saves with status "Pending", builds WhatsApp NEW ORDER message (contact, location, payment + code, per-product lines with photo + links, total) via `wa.me` using seller number from Settings; confirmation screen follows.
 - Admin Orders tab shows M-Pesa code + amount, delivery details, customer phone, note, "Open WhatsApp to Reply" (wa.me to customer).
 - Multi-photo gallery: admin form has 4 upload slots (Photo 1 = main) with progress bar, preview, replace, remove, reorder; saved to `image_url` + `images`. Hero pulls all gallery photos.
-- R2 upload — RESOLVED: browser never talks to Cloudflare directly; an upload service on the same host receives files in one request and forwards to R2 server-side. No bucket CORS changes needed. Response returns filename + public URL; only filename stored. All six R2 credentials stored as Bolt Secrets (never in `.env` or frontend code).
+- R2 upload — RESOLVED: browser never talks to Cloudflare directly; an upload service on same host receives files in one request and forwards to R2 server-side. No bucket CORS changes needed. Response returns filename + public URL; only filename stored. All six R2 credentials stored as Bolt Secrets (never in `.env` or frontend code).
 - Env: app reads `VITE_PUBLIC_SUPABASE_URL` / `VITE_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (plus older `VITE_SUPABASE_*` variants); missing envs show config error on `/admin`. Platform has previously reverted `.env` names — recheck if auth/data fails.
 - Admin access via email allowlist (no admins/roles table); admin profile auto-created. When recreating auth users directly, `identities.provider_id` must equal user id, not `'email'`. Second admin: scottfurnitureke@gmail.com (credentials omitted).
 - Do NOT use stock/Pexels URLs for uploaded products.
@@ -48,12 +52,13 @@
 
 ## Open questions & assumptions
 
-- Category cover-photo feature: code typechecks/builds but not visually tested — user should upload a cover in Admin Categories, then confirm it appears in the panel and homepage grid; also verify a page refresh after upload reflects the new photo immediately.
-- R2 upload flow overall still awaiting user end-to-end test via admin forms.
+- Guides hub/detail pages built and guides verified in DB, but not visually reviewed by user; sitemap/llms.txt additions take effect on next Worker deploy.
+- Category cover-photo feature: typechecks/builds but not visually tested — user should upload a cover in Admin Categories and confirm it appears after refresh.
+- R2 upload flow still awaiting user end-to-end test via admin forms.
 - Recreate director@scottfurniture.co.ke auth account (needs password from user or password reset) and re-verify allowlist migration is applied; test both `/admin` logins.
 - Pre-checkout flow not yet visually verified end to end: validation, order save, WhatsApp message content, confirmation screen, admin order display + reply button.
 - Multi-photo gallery tested on "Nairobi 3-Seater Fabric Sofa" but not visually verified (carousel, thumbnails, auto-advance, zoom, hover cycling).
 - Real product photography to replace stock images.
 - Swap contact email to director@scottfurniture.co.ke once that domain can receive mail.
 - GitHub repo connection intended but not wired.
-- Verify M-PESA checkout block final state.
+- Verify…

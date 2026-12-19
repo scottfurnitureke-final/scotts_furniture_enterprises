@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { MapPin, Phone, Clock, Mail } from 'lucide-react';
 import SocialIcons from '@/components/common/SocialIcons';
-import { STORE_ADDRESS, DEFAULT_WHATSAPP, DEFAULT_EMAIL_HELP, DEFAULT_EMAIL_DIRECTOR } from '@/lib/config';
+import { STORE_ADDRESS, STORE_MAP_URL, DEFAULT_WHATSAPP, DEFAULT_EMAIL_HELP, DEFAULT_EMAIL_DIRECTOR } from '@/lib/config';
 
 const QUICK_LINKS = [
   { to: '/', label: 'Home' },
@@ -58,7 +58,18 @@ export default function Footer() {
           <ul className="mt-3 space-y-3 text-sm">
             <li className="flex items-start gap-2.5">
               <MapPin size={16} className="mt-0.5 shrink-0 text-gold-400" />
-              <span>{STORE_ADDRESS}</span>
+              <span>
+                {STORE_ADDRESS}
+                <br />
+                <a
+                  href={STORE_MAP_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-semibold text-gold-300 hover:text-gold-200"
+                >
+                  Get Directions
+                </a>
+              </span>
             </li>
             <li className="flex items-start gap-2.5">
               <Phone size={16} className="mt-0.5 shrink-0 text-gold-400" />

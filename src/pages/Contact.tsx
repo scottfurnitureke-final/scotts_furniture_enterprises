@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { MapPin, Clock, Mail, MessageCircle } from 'lucide-react';
 import { WhatsAppFloat } from '@/components/common/Sections';
 import SocialIcons from '@/components/common/SocialIcons';
-import { STORE_ADDRESS, DEFAULT_WHATSAPP, DEFAULT_EMAIL_HELP, DEFAULT_EMAIL_DIRECTOR } from '@/lib/config';
+import { STORE_ADDRESS, STORE_MAP_URL, DEFAULT_WHATSAPP, DEFAULT_EMAIL_HELP, DEFAULT_EMAIL_DIRECTOR } from '@/lib/config';
 
 export default function Contact() {
   const [sent, setSent] = useState(false);
@@ -24,6 +24,15 @@ export default function Contact() {
             <div>
               <h3 className="font-bold text-wood-900">Visit Us</h3>
               <p className="mt-1 text-sm text-wood-900/65">{STORE_ADDRESS}</p>
+              <a
+                href={STORE_MAP_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-gold-600 hover:text-gold-500"
+              >
+                <MapPin size={15} />
+                Open in Google Maps
+              </a>
             </div>
           </div>
           <div className="flex gap-4 rounded-xl bg-white p-5 shadow-card">

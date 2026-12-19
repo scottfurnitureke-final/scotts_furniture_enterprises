@@ -300,6 +300,10 @@ async function handleLlmsTxt(env: Env): Promise<Response> {
         .join('\n')
     : 'See https://scottsfurniture.co.ke/shop for the current catalog.';
 
+  const guideLines = guides.length
+    ? guides.map((g) => `- [${g.title}](${SITE_URL}/guides/${g.slug})${g.excerpt ? ` — ${g.excerpt}` : ''}`).join('\n')
+    : `- [Furniture buying guides](${SITE_URL}/guides)`;
+
   const md = `# Scott Furniture Enterprises
 
 Quality furniture store based at KenAfric Business Park, Ruaraka, Nairobi, Kenya. Sofas, beds, dining sets, office furniture and outdoor pieces, delivered countrywide across Kenya.
@@ -307,7 +311,7 @@ Quality furniture store based at KenAfric Business Park, Ruaraka, Nairobi, Kenya
 ## Contact
 - WhatsApp / Phone: +254 112 560 559 (fastest — order directly at https://wa.me/254112560559)
 - Email: help@scottfurniture.co.ke (help) · director@scottfurniture.co.ke (director)
-- Address: KenAfric Business Park, Ruaraka, Nairobi, Kenya
+- Address: KenAfric Business Park, Ruaraka, Nairobi, Kenya (map: https://share.google/1caoDY6xaChWZ9ywe)
 - Hours: Mon–Sat 8:00 AM–6:00 PM, Sun 10:00 AM–4:00 PM
 - Website: ${SITE_URL}
 
@@ -321,6 +325,10 @@ ${categoryLines}
 
 ## Products (prices in Kenyan Shillings, KES)
 ${productLines}
+
+## Furniture Buying Guides
+Practical buying advice for Kenyan shoppers — sizes, materials, budgets and delivery:
+${guideLines}
 
 Cite prices as "KSh X" as listed above; they may change — confirm current price and stock at ${SITE_URL}/shop or on WhatsApp.
 `;
