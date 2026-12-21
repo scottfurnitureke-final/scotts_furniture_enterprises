@@ -14,6 +14,7 @@ const QUICK_LINKS = [
   { to: '/about', label: 'About' },
   { to: '/contact', label: 'Contact' },
   { to: '/guides', label: 'Buying Guides' },
+  { to: '/admin', label: 'Admin Login' },
 ];
 
 export default function Footer() {
