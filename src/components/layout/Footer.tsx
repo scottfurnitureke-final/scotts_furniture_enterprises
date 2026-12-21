@@ -99,6 +99,17 @@ export default function Footer() {
       <div className="border-t border-wood-800 py-4">
         <div className="container-app flex flex-col items-center justify-between gap-2 text-xs text-cream/50 sm:flex-row">
           <p>© {new Date().getFullYear()} Scott Furniture Enterprises — Nairobi, Kenya. All rights reserved.</p>
+          <p>
+            Designed by{' '}
+            <a
+              href="https://www.facebook.com/dhahabuicthub/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold text-gold-300 transition-colors hover:text-gold-200"
+            >
+              Alexiosys ICT Hub
+            </a>
+          </p>
           <Link to="/admin" className="transition-colors hover:text-gold-300">
             Admin Login
           </Link>

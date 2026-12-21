@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
-import { useMemo } from 'react';
-import { Truck, Smartphone, ShieldCheck, Quote, Star, MessageCircle } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Truck, Smartphone, ShieldCheck, Quote, Star, MessageCircle, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useCategories, useProducts } from '@/lib/queries';
 import { resolveImageUrl } from '@/lib/images';
 import { DEFAULT_WHATSAPP } from '@/lib/config';
@@ -25,7 +25,143 @@ const TESTIMONIALS = [
     location: 'Kisumu',
     text: 'The king bed transformed my bedroom. Cash on delivery meant zero risk. I recommend Scotts to all my friends.',
   },
+  {
+    name: 'Brian M.',
+    location: 'Mombasa',
+    text: 'My L-shaped sofa was delivered to Mombasa safely packed and on time. The fabric quality is excellent for this price.',
+  },
+  {
+    name: 'Faith N.',
+    location: 'Thika',
+    text: 'The orthopedic mattress has changed my sleep completely. Order via WhatsApp was easy and they kept me updated until delivery.',
+  },
+  {
+    name: 'Peter K.',
+    location: 'Kiambu',
+    text: 'Bought a mahogany coffee table and it is beautiful — solid wood, smooth finish. Great value compared to other shops.',
+  },
+  {
+    name: 'Mary A.',
+    location: 'Machakos',
+    text: 'They delivered my wardrobe all the way to Machakos with no stress. Sturdy, spacious and exactly as shown on the website.',
+  },
+  {
+    name: 'Samuel O.',
+    location: 'Eldoret',
+    text: 'I furnished my whole home office — desk and chair are top quality. M-PESA payment was simple and delivery was on schedule.',
+  },
+  {
+    name: 'Cynthia R.',
+    location: 'Nyeri',
+    text: 'The outdoor patio set makes my garden look amazing. Friendly service on WhatsApp and honest pricing. Highly recommended.',
+  },
+  {
+    name: 'Dennis M.',
+    location: 'Naivasha',
+    text: 'Ordered a 6-seater dining set and it arrived in Naivasha well protected. Assembly tips were clear. Five stars from me.',
+  },
+  {
+    name: 'Wanjiru K.',
+    location: 'Kitengela',
+    text: 'My TV stand and coffee table look premium in my sitting room. Paying on delivery gave me confidence to order.',
+  },
+  {
+    name: 'Kelvin T.',
+    location: 'Ruiru',
+    text: 'Fast delivery to Ruiru and the recliner is so comfortable. This is my third order from Scotts — they never disappoint.',
+  },
 ];
+
+function TestimonialCarousel() {
+  const [perView, setPerView] = useState(() => (typeof window !== 'undefined' && window.innerWidth >= 768 ? 3 : 1));
+  const [index, setIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
+
+  useEffect(() => {
+    const onResize = () => setPerView(window.innerWidth >= 768 ? 3 : 1);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  const maxIndex = TESTIMONIALS.length - perView;
+
+  useEffect(() => {
+    setIndex((i) => Math.min(i, maxIndex));
+  }, [maxIndex]);
+
+  useEffect(() => {
+    if (paused) return;
+    const id = setInterval(() => {
+      setIndex((i) => (i >= maxIndex ? 0 : i + 1));
+    }, 5000);
+    return () => clearInterval(id);
+  }, [paused, maxIndex]);
+
+  return (
+    <div
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onTouchStart={() => setPaused(true)}
+      onTouchEnd={() => setPaused(false)}
+    >
+      <div className="overflow-hidden">
+        <div
+          className="flex transition-transform duration-700 ease-in-out"
+          style={{ transform: `translateX(-${index * (100 / perView)}%)` }}
+        >
+          {TESTIMONIALS.map((t) => (
+            <div key={`${t.name}-${t.location}`} className="shrink-0 px-3" style={{ width: `${100 / perView}%` }}>
+              <figure className="h-full rounded-xl bg-wood-800 p-6 shadow-card">
+                <Quote size={22} className="text-gold-400" />
+                <blockquote className="mt-3 text-sm leading-relaxed text-cream/85">{t.text}</blockquote>
+                <div className="mt-4 flex gap-0.5">
+                  {Array.from({ length: 5 }).map((_, i) => (
+                    <Star key={i} size={14} className="fill-gold-400 text-gold-400" />
+                  ))}
+                </div>
+                <figcaption className="mt-3 text-sm font-semibold text-gold-300">
+                  {t.name} <span className="font-normal text-cream/50">— {t.location}</span>
+                </figcaption>
+              </figure>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="mt-8 flex items-center justify-center gap-6">
+        <button
+          type="button"
+          aria-label="Previous testimonials"
+          onClick={() => setIndex((i) => (i <= 0 ? maxIndex : i - 1))}
+          className="flex h-10 w-10 items-center justify-center rounded-full border border-gold-500/50 text-gold-400 transition-colors hover:bg-gold-500 hover:text-wood-950"
+        >
+          <ChevronLeft size={20} />
+        </button>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          {Array.from({ length: maxIndex + 1 }).map((_, i) => (
+            <button
+              key={i}
+              type="button"
+              aria-label={`Go to testimonials ${i + 1}`}
+              onClick={() => setIndex(i)}
+              className={`h-2 rounded-full transition-all duration-300 ${
+                i === index ? 'w-6 bg-gold-400' : 'w-2 bg-cream/30 hover:bg-cream/50'
+              }`}
+            />
+          ))}
+        </div>
+        <button
+          type="button"
+          aria-label="Next testimonials"
+          onClick={() => setIndex((i) => (i >= maxIndex ? 0 : i + 1))}
+          className="flex h-10 w-10 items-center justify-center rounded-full border border-gold-500/50 text-gold-400 transition-colors hover:bg-gold-500 hover:text-wood-950"
+        >
+          <ChevronRight size={20} />
+        </button>
+      </div>
+    </div>
+  );
+}
 
 export default function Home() {
   const { categories } = useCategories();
@@ -232,26 +368,8 @@ export default function Home() {
               Loved Across Kenya
             </h2>
           </div>
-          <div className="grid gap-6 md:grid-cols-3">
-            {TESTIMONIALS.map((t) => (
-              <figure
-                key={t.name}
-                className="rounded-xl bg-wood-800 p-6 shadow-card transition-transform duration-300 hover:-translate-y-1"
-              >
-                <Quote size={22} className="text-gold-400" />
-                <blockquote className="mt-3 text-sm leading-relaxed text-cream/85">
-                  {t.text}
-                </blockquote>
-                <div className="mt-4 flex gap-0.5">
-                  {Array.from({ length: 5 }).map((_, i) => (
-                    <Star key={i} size={14} className="fill-gold-400 text-gold-400" />
-                  ))}
-                </div>
-                <figcaption className="mt-3 text-sm font-semibold text-gold-300">
-                  {t.name} <span className="font-normal text-cream/50">— {t.location}</span>
-                </figcaption>
-              </figure>
-            ))}
+          <div className="-mx-3">
+            <TestimonialCarousel />
           </div>
         </div>
       </section>
